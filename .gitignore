@@ -1,0 +1,15 @@
+# ROS2 build artifacts
+build/
+install/
+log/
+
+# PCD output
+pcd/
+
+# Bag files (too large for GitHub, >100MB)
+*.db3
+*.mcap
+
+# Python cache
+__pycache__/
+*.pyc

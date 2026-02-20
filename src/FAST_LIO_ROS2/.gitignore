@@ -1,0 +1,5 @@
+# Runtime log output
+Log/*.txt
+
+# Saved PCD maps (runtime output)
+PCD/*.pcd

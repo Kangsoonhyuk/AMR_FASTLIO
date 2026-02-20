@@ -1,0 +1,47 @@
+import os
+from launch_ros.actions import Node
+from launch import LaunchDescription
+from rclpy.logging import get_logger
+from launch_ros.actions import LifecycleNode
+from ament_index_python.packages import get_package_share_directory
+from launch.substitutions import LaunchConfiguration, ThisLaunchFileDir
+from launch.launch_description_sources import PythonLaunchDescriptionSource
+from launch.actions import DeclareLaunchArgument, ExecuteProcess, IncludeLaunchDescription
+
+ROBOT_MODEL = os.getenv('ROBOT_MODEL', 'DONKEYBOTI')
+get_logger('bringup').info(f'ROBOT_MODEL: {ROBOT_MODEL}')
+
+def generate_launch_description():
+    
+    bringup_dir = get_package_share_directory('omorobot_bringup')
+    description_dir = get_package_share_directory('omorobot_description')
+    robot_dir = get_package_share_directory('omorobot_robot')
+
+    if ROBOT_MODEL == 'R2MINI' or ROBOT_MODEL == 'DONKEYBOTI':
+        pass
+    else:
+        pass
+    robot_yaml = LaunchConfiguration('robot_yaml', default=os.path.join(robot_dir, 'param', ROBOT_MODEL+'.yaml'))
+    use_sim_time = LaunchConfiguration('use_sim_time', default='false')
+
+
+    robot_yaml_arg = DeclareLaunchArgument('robot_yaml', default_value=robot_yaml)
+    use_sim_time_arg = DeclareLaunchArgument('use_sim_time', default_value=use_sim_time)
+
+    robot_node = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource([robot_dir, '/launch/robot_launch.py']),
+        launch_arguments={'robot_yaml': robot_yaml}.items()
+    )
+
+    robot_state_publisher_node = IncludeLaunchDescription(
+        PythonLaunchDescriptionSource([description_dir, '/launch/robot_state_publisher_launch.py']),
+        launch_arguments={'use_sim_time': use_sim_time}.items()
+    )
+
+    ld = LaunchDescription()
+    ld.add_action(robot_yaml_arg)
+    ld.add_action(use_sim_time_arg)
+    ld.add_action(robot_node)
+    ld.add_action(robot_state_publisher_node)
+
+    return ld
