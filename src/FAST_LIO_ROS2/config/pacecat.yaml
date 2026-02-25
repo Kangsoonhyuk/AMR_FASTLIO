@@ -11,37 +11,37 @@
         map_file_path: "/home/ubuntu/donkibot_ws/pcd/map.pcd"
 
         common:
-            lid_topic:  "/merged_cloud"  # Merged lx_camera + pacecat cloud
-            imu_topic:  "/imu"           # Driver topic specific to M300 node
-            time_sync_en: false          # Hardware sync disabled by default
-            time_offset_lidar_to_imu: 0.0 # Hardware sync assumption
+            lid_topic:  "/merged_cloud"
+            imu_topic:  "/imu"
+            time_sync_en: false
+            time_offset_lidar_to_imu: 0.0
 
         preprocess:
-            lidar_type: 5                # 5: Default (standard sensor_msgs/PointCloud2) - NO livox required
-            scan_line: 1                 # Unused for lidar_type=5
-            scan_rate: 10                # 10 Hz
-            timestamp_unit: 2            # 2: microsecond
-            blind: 0.05                  # Min range 5cm
+            lidar_type: 1
+            scan_line: 1
+            scan_rate: 10
+            timestamp_unit: 2            # 2: microsecond (original)
+            blind: 0.05
 
         mapping:
             acc_cov: 0.1
             gyr_cov: 0.1
             b_acc_cov: 0.0001
             b_gyr_cov: 0.0001
-            fov_degree: 360.0            # M300 FOV
-            det_range: 50.0              # Max range 50m (M300 Spec)
-            extrinsic_est_en: false      # Manual extrinsics recommended
-            extrinsic_T: [ -0.0194, 0.0287, 0.0452 ] # User provided M300 mounting offset
-            extrinsic_R: [ 1., 0., 0.,
-                           0., 1., 0.,
-                           0., 0., 1.]   # Identity matrix
+            fov_degree: 360.0
+            det_range: 50.0
+            extrinsic_est_en: false
+            extrinsic_T: [ 0.0, 0.0, 0.0 ]
+            extrinsic_R: [ 0.,  1., 0.,
+                          -1.,  0., 0.,
+                           0.,  0., 1.]
 
         publish:
             path_en:  true
             scan_publish_en:  true
-            dense_publish_en: true
+            dense_publish_en: false
             scan_bodyframe_pub_en: true
-            map_en: true
+            map_en: false
 
         pcd_save:
             pcd_save_en: true

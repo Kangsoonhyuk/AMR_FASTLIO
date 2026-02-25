@@ -42,6 +42,7 @@ typedef struct
   std::string topic_imu;
   bool output_imu;
   std::string adapter;
+  rclcpp::Clock::SharedPtr clock;
 } PubTopic;
 
 void PointCloudCallback(uint32_t handle, const uint8_t dev_type, const LidarPacketData *data, void *client_data)
@@ -114,8 +115,9 @@ void PointCloudCallback(uint32_t handle, const uint8_t dev_type, const LidarPack
         double offset_time = p_point_data[i].offset_time;
         memcpy(&cloud.data[0] + i * 26 + 18, &offset_time, 8);
       }
-      cloud.header.stamp.sec = data->timestamp / 1000000000;
-      cloud.header.stamp.nanosec = data->timestamp % 1000000000;
+      if (argdata->clock) {
+        cloud.header.stamp = argdata->clock->now();
+      }
 
       argdata->pub_pointcloud->publish(cloud);
     }
@@ -127,8 +129,9 @@ void PointCloudCallback(uint32_t handle, const uint8_t dev_type, const LidarPack
       msg.lidar_id = 0;
       msg.header.frame_id = argdata->frame_id;
       msg.timebase = data->timestamp;
-      msg.header.stamp.sec = data->timestamp / 1000000000;
-      msg.header.stamp.nanosec = data->timestamp % 1000000000;
+      if (argdata->clock) {
+        msg.header.stamp = argdata->clock->now();
+      }
 
       msg.rsvd = {0, 0, 0};
       for (size_t i = 0; i < N; i++)
@@ -170,12 +173,12 @@ void ImuDataCallback(uint32_t handle, const uint8_t dev_type, const LidarPacketD
       imu.linear_acceleration.y = p_imu_data->linear_acceleration_y;
       imu.linear_acceleration.z = p_imu_data->linear_acceleration_z;
 
-      uint64_t nanosec = data->timestamp;
       imu.header.frame_id = argdata->frame_id;
-
-      imu.header.stamp.sec = nanosec / 1000000000;
-      imu.header.stamp.nanosec = nanosec % 1000000000;
-      argdata->pub_imu->publish(imu);
+      if (argdata->clock && argdata->pub_imu) {
+        auto now = argdata->clock->now();
+        imu.header.stamp = now;
+        argdata->pub_imu->publish(imu);
+      }
     }
   }
 }
@@ -252,6 +255,7 @@ public:
       pubtopic.pub_custommsg = create_publisher<pacecat_m300_inter::msg::CustomMsg>(
           pubtopic.topic_custommsg, 10);
     }
+    pubtopic.clock = this->get_clock();
     if (pubtopic.output_imu)
     {
       pubtopic.pub_imu = create_publisher<sensor_msgs::msg::Imu>(

@@ -16,6 +16,10 @@ sleep 3
 ros2 launch lx_camera_ros lx_camera_ros.launch.py enable_rviz:=false > /dev/null 2>&1 &
 sleep 3
 
+# DONKIBOT
+#ros2 launch omorobot_bringup bringup_launch.py
+#sleep 3
+
 echo "실행 완료! (Ctrl+C로 종료)"
 ros2 topic list
 

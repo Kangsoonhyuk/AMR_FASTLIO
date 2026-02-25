@@ -1,43 +1,51 @@
 // cloud_merge_node.cpp
-// Merges two point cloud sources into a single /merged_cloud topic in base_link frame.
-//   - /lx_camera_node/LxCamera_Cloud : lx_camera cloud in mrdvs_tof frame
-//                                       (lx_camera broadcasts TF base_link → mrdvs_tof)
-//   - /pointcloud                    : pacecat cloud in base_link frame (90° yaw corrected)
-//
-// Output: /merged_cloud in base_link frame (PointXYZI)
-// Does NOT require FAST-LIO. Only lx_camera and pacecat need to be running.
+// Merges PaceCat LiDAR + LX Camera point clouds into /merged_cloud in base_scan (LiDAR) frame.
+// - Only publishes when new PaceCat data arrives (maintains ~10Hz rate)
+// - LX Camera points are downsampled via VoxelGrid filter to reduce load
+// - PaceCat points pass through without transform (already in base_scan)
+// - FAST_LIO's extrinsic_R handles base_scan → body rotation
 
 #include <rclcpp/rclcpp.hpp>
 #include <sensor_msgs/msg/point_cloud2.hpp>
 #include <pcl_conversions/pcl_conversions.h>
 #include <pcl/point_cloud.h>
 #include <pcl/point_types.h>
+#include <pcl/filters/voxel_grid.h>
 #include <tf2_ros/transform_listener.h>
 #include <tf2_ros/buffer.h>
 #include <Eigen/Dense>
 #include <cmath>
+
+// Custom point type preserving per-point timestamp through the merge pipeline.
+struct EIGEN_ALIGN16 PointXYZIT {
+    PCL_ADD_POINT4D;
+    float intensity;
+    double timestamp;
+    EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+};
+
+POINT_CLOUD_REGISTER_POINT_STRUCT(PointXYZIT,
+    (float, x, x)
+    (float, y, y)
+    (float, z, z)
+    (float, intensity, intensity)
+    (double, timestamp, timestamp)
+)
 
 class CloudMergeNode : public rclcpp::Node
 {
 public:
     CloudMergeNode() : Node("cloud_merge_node")
     {
-        this->declare_parameter<double>("pacecat_yaw_deg", 90.0);
-        this->declare_parameter<std::string>("output_frame", "base_link");
-
-        double yaw_deg;
-        this->get_parameter("pacecat_yaw_deg", yaw_deg);
+        this->declare_parameter<std::string>("output_frame", "base_scan");
         this->get_parameter("output_frame", output_frame_);
 
-        float yaw_rad = static_cast<float>(yaw_deg * M_PI / 180.0);
-        float c = std::cos(yaw_rad), s = std::sin(yaw_rad);
-        rot_z_ << c, -s, 0.0f,
-                   s,  c, 0.0f,
-                   0.0f, 0.0f, 1.0f;
+        this->declare_parameter<double>("lx_voxel_size", 0.03);
+        this->get_parameter("lx_voxel_size", lx_voxel_size_);
 
         RCLCPP_INFO(this->get_logger(),
-            "CloudMergeNode: pacecat_yaw_deg=%.1f, output_frame=%s",
-            yaw_deg, output_frame_.c_str());
+            "CloudMergeNode: output_frame=%s, lx_voxel_size=%.2f",
+            output_frame_.c_str(), lx_voxel_size_);
 
         tf_buffer_ = std::make_shared<tf2_ros::Buffer>(this->get_clock());
         tf_listener_ = std::make_shared<tf2_ros::TransformListener>(*tf_buffer_);
@@ -54,20 +62,18 @@ public:
     }
 
 private:
-    // Transform lx_camera cloud from mrdvs_tof → output_frame via TF.
-    // Deserializes once and stores result as PCL object directly.
-    bool transformCloud(
-        const sensor_msgs::msg::PointCloud2::SharedPtr& msg_in,
-        pcl::PointCloud<pcl::PointXYZI>& cloud_out)
+    // Look up TF and return rotation + translation from source_frame → output_frame_
+    bool lookupTF(const std::string& source_frame,
+                  Eigen::Matrix3f& R, Eigen::Vector3f& t)
     {
         geometry_msgs::msg::TransformStamped tf_stamped;
         try {
             tf_stamped = tf_buffer_->lookupTransform(
-                output_frame_, msg_in->header.frame_id, tf2::TimePointZero);
+                output_frame_, source_frame, tf2::TimePointZero);
         } catch (const tf2::TransformException& ex) {
             RCLCPP_WARN_THROTTLE(this->get_logger(), *this->get_clock(), 2000,
-                "TF %s→%s not available: %s",
-                msg_in->header.frame_id.c_str(), output_frame_.c_str(), ex.what());
+                "TF %s->%s not available: %s",
+                source_frame.c_str(), output_frame_.c_str(), ex.what());
             return false;
         }
 
@@ -77,81 +83,95 @@ private:
             static_cast<float>(tr.rotation.x),
             static_cast<float>(tr.rotation.y),
             static_cast<float>(tr.rotation.z));
-        Eigen::Vector3f t(
+        t = Eigen::Vector3f(
             static_cast<float>(tr.translation.x),
             static_cast<float>(tr.translation.y),
             static_cast<float>(tr.translation.z));
-        Eigen::Matrix3f R = q.toRotationMatrix();
+        R = q.toRotationMatrix();
+        return true;
+    }
 
-        pcl::PointCloud<pcl::PointXYZI> cloud_in;
-        pcl::fromROSMsg(*msg_in, cloud_in);  // deserialize once
-        cloud_out.clear();
-        cloud_out.reserve(cloud_in.size());
+    // LX Camera callback: transform, downsample, store (don't publish)
+    void lxCallback(const sensor_msgs::msg::PointCloud2::SharedPtr msg)
+    {
+        Eigen::Matrix3f R;
+        Eigen::Vector3f t;
+        if (!lookupTF(msg->header.frame_id, R, t)) return;
 
+        // LX Camera has no intensity/timestamp — read as PointXYZ
+        pcl::PointCloud<pcl::PointXYZ> cloud_in;
+        pcl::fromROSMsg(*msg, cloud_in);
+
+        // Transform to body frame
+        pcl::PointCloud<pcl::PointXYZ> cloud_transformed;
+        cloud_transformed.reserve(cloud_in.size());
         for (const auto& pt : cloud_in.points) {
             if (!std::isfinite(pt.x) || !std::isfinite(pt.y) || !std::isfinite(pt.z))
                 continue;
             Eigen::Vector3f vw = R * Eigen::Vector3f(pt.x, pt.y, pt.z) + t;
-            pcl::PointXYZI p;
+            pcl::PointXYZ p;
             p.x = vw[0]; p.y = vw[1]; p.z = vw[2];
-            p.intensity = pt.intensity;
-            cloud_out.push_back(p);
+            cloud_transformed.push_back(p);
         }
-        return true;
+
+        // Downsample with VoxelGrid
+        pcl::PointCloud<pcl::PointXYZ> cloud_filtered;
+        if (lx_voxel_size_ > 0 && !cloud_transformed.empty()) {
+            pcl::VoxelGrid<pcl::PointXYZ> vg;
+            vg.setInputCloud(cloud_transformed.makeShared());
+            vg.setLeafSize(lx_voxel_size_, lx_voxel_size_, lx_voxel_size_);
+            vg.filter(cloud_filtered);
+        } else {
+            cloud_filtered = cloud_transformed;
+        }
+
+        // Convert to PointXYZIT for merge compatibility
+        auto out = std::make_shared<pcl::PointCloud<PointXYZIT>>();
+        out->reserve(cloud_filtered.size());
+        for (const auto& pt : cloud_filtered.points) {
+            PointXYZIT p;
+            p.x = pt.x; p.y = pt.y; p.z = pt.z;
+            p.intensity = 0.0f;
+            p.timestamp = 0.0;
+            out->push_back(p);
+        }
+
+        std::lock_guard<std::mutex> lock(mtx_);
+        latest_lx_ = out;
     }
 
-    void lxCallback(const sensor_msgs::msg::PointCloud2::SharedPtr msg)
-    {
-        // Deserialize + TF transform once, store as PCL object
-        pcl::PointCloud<pcl::PointXYZI> cloud;
-        if (!transformCloud(msg, cloud)) return;
-
-        latest_lx_ = std::make_shared<pcl::PointCloud<pcl::PointXYZI>>(std::move(cloud));
-        latest_lx_stamp_ = msg->header.stamp;
-
-        publishMerged();
-    }
-
+    // PaceCat callback: pass through without transform (already in base_scan)
     void pacecatCallback(const sensor_msgs::msg::PointCloud2::SharedPtr msg)
     {
-        // Deserialize once, apply yaw rotation, store as PCL object
-        pcl::PointCloud<pcl::PointXYZI> cloud_in;
-        pcl::fromROSMsg(*msg, cloud_in);  // deserialize once
+        pcl::PointCloud<PointXYZIT> cloud_in;
+        pcl::fromROSMsg(*msg, cloud_in);
 
-        pcl::PointCloud<pcl::PointXYZI> cloud_out;
-        cloud_out.reserve(cloud_in.size());
+        auto out = std::make_shared<pcl::PointCloud<PointXYZIT>>(std::move(cloud_in));
 
-        for (const auto& pt : cloud_in.points) {
-            if (!std::isfinite(pt.x) || !std::isfinite(pt.y) || !std::isfinite(pt.z))
-                continue;
-            Eigen::Vector3f vr = rot_z_ * Eigen::Vector3f(pt.x, pt.y, pt.z);
-            pcl::PointXYZI p;
-            p.x = vr[0]; p.y = vr[1]; p.z = vr[2];
-            p.intensity = pt.intensity;
-            cloud_out.push_back(p);
+        {
+            std::lock_guard<std::mutex> lock(mtx_);
+            latest_pacecat_ = out;
+            latest_pacecat_stamp_ = msg->header.stamp;
         }
-
-        latest_pacecat_ = std::make_shared<pcl::PointCloud<pcl::PointXYZI>>(std::move(cloud_out));
-        latest_pacecat_stamp_ = msg->header.stamp;
 
         publishMerged();
     }
 
     void publishMerged()
     {
-        if (!latest_lx_ && !latest_pacecat_) return;
+        std::lock_guard<std::mutex> lock(mtx_);
+        if (!latest_pacecat_) return;
 
-        // Merge PCL objects directly — no extra deserialization
-        pcl::PointCloud<pcl::PointXYZI> merged;
-        if (latest_lx_)      merged += *latest_lx_;
-        if (latest_pacecat_) merged += *latest_pacecat_;
+        pcl::PointCloud<PointXYZIT> merged;
+        merged += *latest_pacecat_;
+        if (latest_lx_) {
+            merged += *latest_lx_;
+        }
 
-        // Serialize once for publishing
         sensor_msgs::msg::PointCloud2 out;
         pcl::toROSMsg(merged, out);
         out.header.frame_id = output_frame_;
-        // Use pacecat sensor timestamp (matches IMU uptime domain)
-        out.header.stamp = latest_pacecat_ ? latest_pacecat_stamp_ : latest_lx_stamp_;
+        out.header.stamp = latest_pacecat_stamp_;
         pub_merged_->publish(out);
     }
 
@@ -162,14 +182,13 @@ private:
     std::shared_ptr<tf2_ros::Buffer> tf_buffer_;
     std::shared_ptr<tf2_ros::TransformListener> tf_listener_;
 
-    // Store as PCL objects — no repeated deserialization overhead
-    pcl::PointCloud<pcl::PointXYZI>::Ptr latest_lx_;
-    pcl::PointCloud<pcl::PointXYZI>::Ptr latest_pacecat_;
-    builtin_interfaces::msg::Time latest_lx_stamp_;
+    std::mutex mtx_;
+    pcl::PointCloud<PointXYZIT>::Ptr latest_lx_;
+    pcl::PointCloud<PointXYZIT>::Ptr latest_pacecat_;
     builtin_interfaces::msg::Time latest_pacecat_stamp_;
 
-    Eigen::Matrix3f rot_z_;
     std::string output_frame_;
+    double lx_voxel_size_;
 };
 
 int main(int argc, char* argv[])

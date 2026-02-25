@@ -14,7 +14,7 @@ robot_control:
       max_ang_vel: 0.5
 
     sensor:
-      enc_pulse: 4000.0
+      enc_pulse: 250.0
       old_enc_pulse: 44.0
       new_enc_pulse: 1440.0
       use_imu: false

@@ -1,6 +1,6 @@
 /**:
   ros__parameters:
-    frame_id: base_link
+    frame_id: base_scan
     lidar_ip: 192.168.1.103
     lidar_port: 6543
     listen_port: 6668
