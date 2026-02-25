@@ -25,3 +25,12 @@ ros2 topic list
 
 # 종료 대기
 wait
+
+
+#전체 launch
+#ros2 launch omorobot_bringup bringup_launch.py 
+##ros2 launch omorobot_description robot_state_publisher_launch.py
+#ros2 launch pacecat_m300_driver LDS-M300-E.launch
+#ros2 launch lx_camera_ros lx_camera_ros.launch.py enable_rviz:=false
+#ros2 launch fast_lio cloud_merge.launch.py 
+#ros2 launch fast_lio mapping.launch.py 
