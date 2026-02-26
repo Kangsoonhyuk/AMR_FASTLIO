@@ -30,7 +30,7 @@ public:
         // Parameters
         this->declare_parameter<double>("grid_resolution", 0.2);
         this->declare_parameter<double>("robot_height", 2.0);
-        this->declare_parameter<double>("obstacle_height_thresh", 0.3);
+        this->declare_parameter<double>("obstacle_height_thresh", 0.2);
         this->declare_parameter<double>("max_slope_degree", 45.0);
         this->declare_parameter<int>("min_valid_points", 4); // Noise filter
         this->declare_parameter<double>("sensor_height", 0.0); // Sensor height from ground
