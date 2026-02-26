@@ -17,10 +17,10 @@
             time_offset_lidar_to_imu: 0.0
 
         preprocess:
-            lidar_type: 1
+            lidar_type: 1                # 1: PACECAT (PointXYZI, standard format)
             scan_line: 1
             scan_rate: 10
-            timestamp_unit: 2            # 2: microsecond (original)
+            timestamp_unit: 2            # 2: microsecond
             blind: 0.05
 
         mapping:
@@ -41,7 +41,8 @@
             scan_publish_en:  true
             dense_publish_en: true
             scan_bodyframe_pub_en: true
-            map_en: false
+            map_en: true
+            tf_en: true          # Set false when using map_odom_bridge (Nav2)
 
         pcd_save:
             pcd_save_en: true

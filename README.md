@@ -3,6 +3,9 @@
 Donkibot AMR(Autonomous Mobile Robot) 프로젝트의 ROS 2 워크스페이스입니다.
 PaceCat 단선 LiDAR + ToF 카메라 합성 포인트클라우드 기반 FAST-LIO2 SLAM과 실시간 Elevation Mapping을 수행합니다.
 
+<!-- Donkibot 로봇 사진 -->
+![Donkibot](docs/images/donkibot.jpg)
+
 ---
 
 ## System
@@ -267,7 +270,7 @@ FAST-LIO2(Fast LiDAR-Inertial Odometry) 알고리즘의 핵심 노드입니다.
 |------|-----|------|
 | `lid_topic` | `/merged_cloud` | 입력 포인트클라우드. `/pointcloud`으로 변경 시 LiDAR 단독 |
 | `imu_topic` | `/imu` | IMU 입력 |
-| `lidar_type` | `1` | 1=default_handler, 5=pacecat_handler (per-point timestamp) |
+| `lidar_type` | `1` | 1=PACECAT (PointXYZI, standard format) |
 | `scan_line` | `1` | 단선 LiDAR |
 | `scan_rate` | `10` | 10Hz 스캔 |
 | `filter_size_surf` | `0.5` | 서피스 필터 해상도 (m) |
@@ -409,6 +412,9 @@ Donkibot 본체(DONKEYBOTI)의 모터 제어, odometry, TF 발행을 담당합�
 
 ## TF Tree
 
+<!-- TF 트리 다이어그램 사진 -->
+![TF Tree](docs/images/tf_tree.png)
+
 ```
 camera_init ─── body (IMU 프레임, FAST_LIO 발행)
                   │
@@ -465,7 +471,7 @@ camera_init ─── body (IMU 프레임, FAST_LIO 발행)
 |------|-----|------|
 | `lid_topic` | `/merged_cloud` | PaceCat + LX Camera 합성. `/pointcloud` 시 LiDAR 단독 |
 | `imu_topic` | `/imu` | IMU 입력 |
-| `lidar_type` | `1` | 1=default_handler, 5=pacecat_handler (per-point timestamp) |
+| `lidar_type` | `1` | 1=PACECAT (PointXYZI, standard format) |
 | `scan_line` | `1` | 단선 LiDAR |
 | `scan_rate` | `10` | 10Hz 스캔 |
 | `extrinsic_R` | `[0,1,0,-1,0,0,0,0,1]` | base_scan → body 회전 (Rz(-90°)) |

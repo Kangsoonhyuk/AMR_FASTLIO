@@ -19,6 +19,7 @@ def generate_launch_description():
     use_sim_time = LaunchConfiguration('use_sim_time')
     config_path = LaunchConfiguration('config_path')
     config_file = LaunchConfiguration('config_file')
+    publish_tf = LaunchConfiguration('publish_tf')
     rviz_use = LaunchConfiguration('rviz')
     rviz_cfg = LaunchConfiguration('rviz_cfg')
 
@@ -34,6 +35,10 @@ def generate_launch_description():
         'config_file', default_value='pacecat.yaml',
         description='Config file'
     )
+    declare_publish_tf_cmd = DeclareLaunchArgument(
+        'publish_tf', default_value='true',
+        description='Publish camera_init→body TF (set false when using map_odom_bridge)'
+    )
     declare_rviz_cmd = DeclareLaunchArgument(
         'rviz', default_value='false',
         description='Use RViz to monitor results'
@@ -47,7 +52,8 @@ def generate_launch_description():
         package='fast_lio',
         executable='fastlio_mapping',
         parameters=[PathJoinSubstitution([config_path, config_file]),
-                    {'use_sim_time': use_sim_time}],
+                    {'use_sim_time': use_sim_time,
+                     'publish.tf_en': publish_tf}],
         output='screen'
     )
     rviz_node = Node(
@@ -62,6 +68,7 @@ def generate_launch_description():
     ld.add_action(declare_config_path_cmd)
     ld.add_action(declare_config_file_cmd)
     ld.add_action(declare_rviz_cmd)
+    ld.add_action(declare_publish_tf_cmd)
     ld.add_action(declare_rviz_config_path_cmd)
 
     ld.add_action(fast_lio_node)

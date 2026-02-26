@@ -39,8 +39,9 @@ public:
         this->declare_parameter<double>("active_map_size", 30.0); // Active calculation area
 
         this->declare_parameter<std::string>("input_topic", "/cloud_registered");
-        this->declare_parameter<std::string>("map_frame_id", "camera_init");
-        this->declare_parameter<std::string>("robot_frame_id", "body"); 
+        this->declare_parameter<std::string>("map_frame_id", "map");
+        this->declare_parameter<std::string>("publish_frame_id", "map");
+        this->declare_parameter<std::string>("robot_frame_id", "body");
 
         this->get_parameter("grid_resolution", grid_resolution_);
         this->get_parameter("robot_height", robot_height_);
@@ -55,6 +56,7 @@ public:
         std::string input_topic;
         this->get_parameter("input_topic", input_topic);
         this->get_parameter("map_frame_id", map_frame_id_);
+        this->get_parameter("publish_frame_id", publish_frame_id_);
         this->get_parameter("robot_frame_id", robot_frame_id_);
 
         // Costmap Parameters
@@ -157,7 +159,11 @@ private:
     int min_grid_x_, max_grid_x_;
     int min_grid_y_, max_grid_y_;
 
+    // Diagnostics from generateGrid
+    int last_diag_found_ = 0, last_diag_below_thresh_ = 0, last_diag_valid_ = 0;
+
     std::string map_frame_id_;
+    std::string publish_frame_id_;
     std::string robot_frame_id_;
 
     std::shared_ptr<tf2_ros::Buffer> tf_buffer_;
@@ -192,6 +198,7 @@ private:
 
         double clear_radius_sq = robot_radius_ * robot_radius_;
 
+        int inserted = 0;
         for (const auto& pt : cloud.points)
         {
             if (!std::isfinite(pt.x) || !std::isfinite(pt.y) || !std::isfinite(pt.z))
@@ -210,12 +217,17 @@ private:
             int z_idx = static_cast<int>(std::floor(pt.z / vertical_resolution_));
 
             elevation_map_[{grid_x, grid_y}].z_histogram[z_idx]++;
+            inserted++;
 
             if (grid_x < min_grid_x_) min_grid_x_ = grid_x;
             if (grid_x > max_grid_x_) max_grid_x_ = grid_x;
             if (grid_y < min_grid_y_) min_grid_y_ = grid_y;
             if (grid_y > max_grid_y_) max_grid_y_ = grid_y;
         }
+        RCLCPP_INFO_THROTTLE(this->get_logger(), *this->get_clock(), 5000,
+            "[DIAG] cloud_cb: %zu pts in, %d inserted, map_cells=%zu, TF=%s",
+            cloud.size(), inserted, elevation_map_.size(),
+            has_robot_pose ? "OK" : "FAIL");
     }
     
     void pruneMap()
@@ -288,7 +300,7 @@ private:
          
          nav_msgs::msg::OccupancyGrid map_msg;
          map_msg.header.stamp = this->now();
-         map_msg.header.frame_id = map_frame_id_;
+         map_msg.header.frame_id = publish_frame_id_;
          map_msg.info.resolution = grid_resolution_;
          map_msg.info.width = width;
          map_msg.info.height = height;
@@ -354,6 +366,11 @@ private:
             RCLCPP_WARN_THROTTLE(this->get_logger(), *this->get_clock(), 5000, "TF Error: %s", ex.what());
         }
 
+        RCLCPP_INFO_THROTTLE(this->get_logger(), *this->get_clock(), 5000,
+            "[DIAG] publishMap: robot=(%.1f,%.1f,%.1f) TF=%s frame=%s cells=%zu",
+            robot_x, robot_y, robot_z, has_transform ? "OK" : "FAIL",
+            map_frame_id_.c_str(), elevation_map_.size());
+
         // --- Calculate Local Window Bounds ---
         int local_radius_cells = static_cast<int>((local_map_size_ / 2.0) / grid_resolution_);
         int center_grid_x = static_cast<int>(std::floor(robot_x / grid_resolution_));
@@ -369,6 +386,10 @@ private:
         // IMPORTANT: For Local Map, mark cells as VISITED
         auto map_msg = generateGrid(window_min_x, window_max_x, window_min_y, window_max_y, 
                                     true, &elevation_pcl, has_transform, robot_x, robot_y, robot_z, true);
+
+        RCLCPP_INFO_THROTTLE(this->get_logger(), *this->get_clock(), 5000,
+            "[DIAG] grid: found=%d below_thresh=%d valid=%d (min_pts=%d)",
+            last_diag_found_, last_diag_below_thresh_, last_diag_valid_, min_valid_points_);
 
         if (map_msg.info.width > 0) {
             pub_map_->publish(map_msg);
@@ -422,7 +443,7 @@ private:
     {
         nav_msgs::msg::OccupancyGrid map_msg;
         map_msg.header.stamp = this->now();
-        map_msg.header.frame_id = map_frame_id_;
+        map_msg.header.frame_id = publish_frame_id_;
         
         int width = max_x - min_x + 1;
         int height = max_y - min_y + 1;
@@ -439,18 +460,21 @@ private:
         map_msg.data.resize(width * height, -1);
 
         std::vector<ProcessedCell> processed_grid(width * height, {0.0, false, false});
-        
+
         int gap_thresh = static_cast<int>(robot_height_ / vertical_resolution_);
         int obs_thresh = static_cast<int>(obstacle_height_thresh_ / vertical_resolution_);
+
+        int diag_found = 0, diag_valid = 0, diag_below_thresh = 0;
 
         // 1. Process Height Data
         for (int y = 0; y < height; ++y) {
             for (int x = 0; x < width; ++x) {
                 int grid_x = min_x + x;
                 int grid_y = min_y + y;
-                
+
                 auto it = elevation_map_.find({grid_x, grid_y});
                 if (it != elevation_map_.end()) {
+                    diag_found++;
                     auto& cell = it->second;
                     int idx = y * width + x;
 
@@ -478,8 +502,12 @@ private:
                             valid_z_indices.push_back(z);
                         }
                     }
-                    if (valid_z_indices.empty()) continue; 
-                    
+                    if (valid_z_indices.empty()) {
+                        diag_below_thresh++;
+                        continue;
+                    }
+                    diag_valid++;
+
                     // --- Ground Identification ---
                     int ground_z_idx = valid_z_indices[0]; 
                     processed_grid[idx].ground_z = ground_z_idx * vertical_resolution_;
@@ -707,6 +735,11 @@ private:
             }
         }
         map_msg.data = dilated_data;
+
+        // Store diagnostics for caller
+        last_diag_found_ = diag_found;
+        last_diag_below_thresh_ = diag_below_thresh;
+        last_diag_valid_ = diag_valid;
 
         return map_msg;
     }

@@ -53,26 +53,32 @@ echo "토픽: /imu, /merged_cloud"
 echo "================================"
 
 # 1. 라이다 실행
-echo "[1/3] 라이다 실행..."
+echo "[1/4] 라이다 실행..."
 ros2 launch pacecat_m300_driver LDS-M300-E.launch > /dev/null 2>&1 &
 LIDAR_PID=$!
 sleep 3
 
 # 2. 카메라 실행
-echo "[2/3] 카메라 실행..."
+echo "[2/4] 카메라 실행..."
 ros2 launch lx_camera_ros lx_camera_ros.launch.py enable_rviz:=false > /dev/null 2>&1 &
 CAMERA_PID=$!
 sleep 5
 
 # 3. Merge 노드 실행
-echo "[3/3] Cloud merge 노드 실행..."
+echo "[3/4] Cloud merge 노드 실행..."
 ros2 launch fast_lio cloud_merge.launch.py > /dev/null 2>&1 &
 MERGE_PID=$!
 sleep 3
 
+# 4. FAST-LIO 노드 실행
+echp "[4/4] FAST-LIO 노드 실행..."
+ros2 launch fast_lio mapping.launch.py > /dev/null 2>&1 &
+FASTLIO_PID=$!
+sleep 3
+
 # 토픽 확인
 echo "활성 토픽 확인 중..."
-ros2 topic list | grep -E "imu|merged_cloud"
+ros2 topic list
 
 echo ""
 echo "================================"
@@ -81,13 +87,12 @@ echo "================================"
 
 ros2 bag record -o $BAG_PATH \
   --storage sqlite3 \
-  /imu \
-  /merged_cloud \
-  /lx_camera_node/LxCamera_Rgb &
+  /lx_camera_node/LxCamera_Rgb \
+  /cloud_registered &
 
 BAG_PID=$!
 
-trap 'echo ""; echo "녹화 종료 중..."; kill $BAG_PID $MERGE_PID $CAMERA_PID $LIDAR_PID 2>/dev/null; wait; convert_metadata_to_humble; echo "완료: $BAG_PATH"; exit' SIGINT
+trap 'echo ""; echo "녹화 종료 중..."; kill $BAG_PID $FASTLIO_PID $MERGE_PID $CAMERA_PID $LIDAR_PID 2>/dev/null; wait; convert_metadata_to_humble; echo "완료: $BAG_PATH"; exit' SIGINT
 
 wait $BAG_PID
 

@@ -105,6 +105,7 @@ int iterCount = 0, feats_down_size = 0, NUM_MAX_ITERATIONS = 0,
 bool point_selected_surf[100000] = {0};
 bool lidar_pushed, flg_first_scan = true, flg_exit = false, flg_EKF_inited;
 bool scan_pub_en = false, dense_pub_en = false, scan_body_pub_en = false;
+bool publish_tf_en = true;
 bool is_first_lidar = true;
 
 vector<vector<int>> pointSearchInd_surf;
@@ -608,18 +609,20 @@ void publish_odometry(const rclcpp::Publisher<
     odomAftMapped.pose.covariance[i * 6 + 5] = P(k, 2);
   }
 
-  geometry_msgs::msg::TransformStamped trans;
-  trans.header.frame_id = "camera_init";
-  trans.header.stamp = odomAftMapped.header.stamp;
-  trans.child_frame_id = "body";
-  trans.transform.translation.x = odomAftMapped.pose.pose.position.x;
-  trans.transform.translation.y = odomAftMapped.pose.pose.position.y;
-  trans.transform.translation.z = odomAftMapped.pose.pose.position.z;
-  trans.transform.rotation.w = odomAftMapped.pose.pose.orientation.w;
-  trans.transform.rotation.x = odomAftMapped.pose.pose.orientation.x;
-  trans.transform.rotation.y = odomAftMapped.pose.pose.orientation.y;
-  trans.transform.rotation.z = odomAftMapped.pose.pose.orientation.z;
-  tf_br->sendTransform(trans);
+  if (publish_tf_en) {
+    geometry_msgs::msg::TransformStamped trans;
+    trans.header.frame_id = "camera_init";
+    trans.header.stamp = odomAftMapped.header.stamp;
+    trans.child_frame_id = "body";
+    trans.transform.translation.x = odomAftMapped.pose.pose.position.x;
+    trans.transform.translation.y = odomAftMapped.pose.pose.position.y;
+    trans.transform.translation.z = odomAftMapped.pose.pose.position.z;
+    trans.transform.rotation.w = odomAftMapped.pose.pose.orientation.w;
+    trans.transform.rotation.x = odomAftMapped.pose.pose.orientation.x;
+    trans.transform.rotation.y = odomAftMapped.pose.pose.orientation.y;
+    trans.transform.rotation.z = odomAftMapped.pose.pose.orientation.z;
+    tf_br->sendTransform(trans);
+  }
 }
 
 void publish_path(rclcpp::Publisher<nav_msgs::msg::Path>::SharedPtr pubPath) {
@@ -764,6 +767,7 @@ public:
     this->declare_parameter<bool>("publish.scan_publish_en", true);
     this->declare_parameter<bool>("publish.dense_publish_en", true);
     this->declare_parameter<bool>("publish.scan_bodyframe_pub_en", true);
+    this->declare_parameter<bool>("publish.tf_en", true);
     this->declare_parameter<int>("max_iteration", 4);
     this->declare_parameter<string>("map_file_path", "");
     this->declare_parameter<string>("common.lid_topic", "/pointcloud");
@@ -781,7 +785,7 @@ public:
     this->declare_parameter<double>("mapping.b_gyr_cov", 0.0001);
     this->declare_parameter<double>("mapping.b_acc_cov", 0.0001);
     this->declare_parameter<double>("preprocess.blind", 0.01);
-    this->declare_parameter<int>("preprocess.lidar_type", 5);
+    this->declare_parameter<int>("preprocess.lidar_type", PACECAT);
     this->declare_parameter<int>("preprocess.scan_line", 16);
     this->declare_parameter<int>("preprocess.timestamp_unit", US);
     this->declare_parameter<int>("preprocess.scan_rate", 10);
@@ -804,6 +808,7 @@ public:
                                  true);
     this->get_parameter_or<bool>("publish.scan_bodyframe_pub_en",
                                  scan_body_pub_en, true);
+    this->get_parameter_or<bool>("publish.tf_en", publish_tf_en, true);
     this->get_parameter_or<int>("max_iteration", NUM_MAX_ITERATIONS, 4);
     this->get_parameter_or<string>("map_file_path", map_file_path, "");
     this->get_parameter_or<string>("common.lid_topic", lid_topic,
@@ -826,7 +831,7 @@ public:
     this->get_parameter_or<double>("mapping.b_acc_cov", b_acc_cov, 0.0001);
     this->get_parameter_or<double>("preprocess.blind", p_pre->blind, 0.01);
     this->get_parameter_or<int>("preprocess.lidar_type", p_pre->lidar_type,
-                                5);
+                                PACECAT);
     this->get_parameter_or<int>("preprocess.scan_line", p_pre->N_SCANS, 16);
     this->get_parameter_or<int>("preprocess.timestamp_unit", p_pre->time_unit,
                                 US);

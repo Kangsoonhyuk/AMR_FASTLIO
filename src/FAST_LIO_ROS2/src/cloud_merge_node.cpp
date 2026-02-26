@@ -38,27 +38,42 @@ public:
     CloudMergeNode() : Node("cloud_merge_node")
     {
         this->declare_parameter<std::string>("output_frame", "base_scan");
-        this->get_parameter("output_frame", output_frame_);
-
+        this->declare_parameter<std::string>("lidar_topic", "/pointcloud");
+        this->declare_parameter<std::string>("camera_topic", "/lx_camera_node/LxCamera_Cloud");
+        this->declare_parameter<std::string>("output_topic", "/merged_cloud");
         this->declare_parameter<double>("lx_voxel_size", 0.03);
+        this->declare_parameter<double>("z_max_from_footprint", 2.0);
+        this->declare_parameter<std::string>("footprint_frame", "base_footprint");
+
+        this->get_parameter("output_frame", output_frame_);
+        std::string lidar_topic, camera_topic, output_topic;
+        this->get_parameter("lidar_topic", lidar_topic);
+        this->get_parameter("camera_topic", camera_topic);
+        this->get_parameter("output_topic", output_topic);
         this->get_parameter("lx_voxel_size", lx_voxel_size_);
+        this->get_parameter("z_max_from_footprint", z_max_from_footprint_);
+        this->get_parameter("footprint_frame", footprint_frame_);
 
         RCLCPP_INFO(this->get_logger(),
-            "CloudMergeNode: output_frame=%s, lx_voxel_size=%.2f",
-            output_frame_.c_str(), lx_voxel_size_);
+            "CloudMergeNode: LiDAR[%s] + Camera[%s] -> [%s] (frame: %s, voxel: %.2f, z_max: %.1fm from %s)",
+            lidar_topic.c_str(), camera_topic.c_str(),
+            output_topic.c_str(), output_frame_.c_str(), lx_voxel_size_,
+            z_max_from_footprint_, footprint_frame_.c_str());
 
         tf_buffer_ = std::make_shared<tf2_ros::Buffer>(this->get_clock());
         tf_listener_ = std::make_shared<tf2_ros::TransformListener>(*tf_buffer_);
 
+        auto qos = rclcpp::SensorDataQoS();
+
         sub_lx_ = this->create_subscription<sensor_msgs::msg::PointCloud2>(
-            "/lx_camera_node/LxCamera_Cloud", 10,
+            camera_topic, qos,
             std::bind(&CloudMergeNode::lxCallback, this, std::placeholders::_1));
 
         sub_pacecat_ = this->create_subscription<sensor_msgs::msg::PointCloud2>(
-            "/pointcloud", 10,
+            lidar_topic, qos,
             std::bind(&CloudMergeNode::pacecatCallback, this, std::placeholders::_1));
 
-        pub_merged_ = this->create_publisher<sensor_msgs::msg::PointCloud2>("/merged_cloud", 10);
+        pub_merged_ = this->create_publisher<sensor_msgs::msg::PointCloud2>(output_topic, qos);
     }
 
 private:
@@ -157,21 +172,57 @@ private:
         publishMerged();
     }
 
+    // Get z threshold in output_frame_ by looking up TF to footprint_frame_ once.
+    // Returns max z value in output_frame_ that corresponds to z_max_from_footprint_ above footprint.
+    float getZMaxInOutputFrame()
+    {
+        if (!z_offset_cached_) {
+            try {
+                auto tf = tf_buffer_->lookupTransform(
+                    footprint_frame_, output_frame_, tf2::TimePointZero);
+                // z of output_frame origin in footprint_frame
+                z_offset_ = static_cast<float>(tf.transform.translation.z);
+                z_offset_cached_ = true;
+                RCLCPP_INFO(this->get_logger(),
+                    "Height filter: %s is %.3fm above %s, z_max in %s = %.2f",
+                    output_frame_.c_str(), -z_offset_, footprint_frame_.c_str(),
+                    output_frame_.c_str(), z_max_from_footprint_ + z_offset_);
+            } catch (const tf2::TransformException&) {
+                // TF not ready yet, use z_max as-is (assume frames are co-located)
+                return static_cast<float>(z_max_from_footprint_);
+            }
+        }
+        // A point at z in output_frame has z_footprint = z - z_offset (since z_offset = footprint_z_of_output)
+        // We want z_footprint < z_max → z + z_offset < z_max → z < z_max - z_offset
+        // But z_offset is output_frame's z in footprint_frame, so:
+        //   z_in_footprint = z_in_output + z_offset
+        //   filter: z_in_output + z_offset < z_max → z_in_output < z_max - z_offset
+        return static_cast<float>(z_max_from_footprint_) - z_offset_;
+    }
+
     void publishMerged()
     {
         std::lock_guard<std::mutex> lock(mtx_);
         if (!latest_pacecat_) return;
 
+        float z_max = getZMaxInOutputFrame();
+
         pcl::PointCloud<PointXYZIT> merged;
-        merged += *latest_pacecat_;
+        merged.reserve(latest_pacecat_->size() + (latest_lx_ ? latest_lx_->size() : 0));
+
+        for (const auto& pt : latest_pacecat_->points) {
+            if (pt.z < z_max) merged.push_back(pt);
+        }
         if (latest_lx_) {
-            merged += *latest_lx_;
+            for (const auto& pt : latest_lx_->points) {
+                if (pt.z < z_max) merged.push_back(pt);
+            }
         }
 
         sensor_msgs::msg::PointCloud2 out;
         pcl::toROSMsg(merged, out);
         out.header.frame_id = output_frame_;
-        out.header.stamp = latest_pacecat_stamp_;
+        out.header.stamp = this->now();
         pub_merged_->publish(out);
     }
 
@@ -188,7 +239,11 @@ private:
     builtin_interfaces::msg::Time latest_pacecat_stamp_;
 
     std::string output_frame_;
+    std::string footprint_frame_;
     double lx_voxel_size_;
+    double z_max_from_footprint_;
+    bool z_offset_cached_ = false;
+    float z_offset_ = 0.0f;
 };
 
 int main(int argc, char* argv[])
