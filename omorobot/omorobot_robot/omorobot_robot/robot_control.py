@@ -144,15 +144,8 @@ class RobotControl(Node):
             0.0,    0.0,    0.0,    0.0,    0.0,    0.2 # +-0.45rad/s
         ]
         self.pub_odom.publish(odometry)
-        odom_tf = TransformStamped()
-        odom_tf.header.stamp = odometry.header.stamp
-        odom_tf.header.frame_id = odometry.header.frame_id
-        odom_tf.child_frame_id = odometry.child_frame_id
-        odom_tf.transform.translation.x = odometry.pose.pose.position.x
-        odom_tf.transform.translation.y = odometry.pose.pose.position.y
-        odom_tf.transform.translation.z = odometry.pose.pose.position.z
-        odom_tf.transform.rotation = odometry.pose.pose.orientation
-        self.tf_bc.sendTransform(odom_tf)
+        # odom→base_footprint TF disabled — FAST-LIO provides localization
+        # via camera_init→body, and map_odom_bridge provides map→camera_init.
 
     def update_jointstate(self, time_now):
         self.wheel_lh_pos += self.delta_lh * self.distance_per_pulse / self.wheel_radius                    # wheel angle (rad)

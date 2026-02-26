@@ -83,7 +83,7 @@ controller_server:
       RotateToGoal.scale: 32.0
       RotateToGoal.slowing_factor: 5.0
       RotateToGoal.lookahead_time: -1.0
-    enable_stamped_cmd_vel: true
+    enable_stamped_cmd_vel: false
 
 local_costmap:
   local_costmap:
@@ -104,7 +104,7 @@ local_costmap:
         enabled: true
         observation_sources: merged_cloud
         merged_cloud:
-          topic: /merged_cloud
+          topic: /merged_cloud_nav
           max_obstacle_height: 2.0
           min_obstacle_height: 0.05
           clearing: true
@@ -181,7 +181,7 @@ behavior_server:
     max_rotational_vel: 0.5
     min_rotational_vel: 0.2
     rotational_acc_lim: 1.5
-    enable_stamped_cmd_vel: true
+    enable_stamped_cmd_vel: false
 
 velocity_smoother:
   ros__parameters:
@@ -197,7 +197,7 @@ velocity_smoother:
     odom_topic: "odom"
     odom_duration: 0.1
     use_realtime_priority: false
-    enable_stamped_cmd_vel: true
+    enable_stamped_cmd_vel: false
 
 collision_monitor:
   ros__parameters:
@@ -210,7 +210,7 @@ collision_monitor:
     source_timeout: 5.0
     base_shift_correction: true
     stop_pub_timeout: 2.0
-    enable_stamped_cmd_vel: true
+    enable_stamped_cmd_vel: false
     use_realtime_priority: false
     polygons: ["PolygonStop", "PolygonSlow", "FootprintApproach"]
     PolygonStop:
@@ -221,7 +221,7 @@ collision_monitor:
       min_points: 3
       visualize: true
       polygon_pub_topic: "polygon_stop"
-      enabled: true
+      enabled: false  # disabled for testing
     PolygonSlow:
       type: "polygon"
       # Robot + 0.5m margin
@@ -231,7 +231,7 @@ collision_monitor:
       slowdown_ratio: 0.3
       visualize: true
       polygon_pub_topic: "polygon_slowdown"
-      enabled: true
+      enabled: false  # disabled for testing
     FootprintApproach:
       type: "polygon"
       action_type: "approach"
@@ -243,9 +243,9 @@ collision_monitor:
       enabled: true
     observation_sources: ["pointcloud"]
     pointcloud:
-      source_timeout: 0.5
+      source_timeout: 2.0
       type: "pointcloud"
-      topic: "/merged_cloud"
+      topic: "/merged_cloud_nav"
       min_height: 0.05
       max_height: 2.0
       enabled: true

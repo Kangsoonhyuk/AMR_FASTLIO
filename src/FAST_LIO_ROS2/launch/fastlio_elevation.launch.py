@@ -1,17 +1,9 @@
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument
-from launch.substitutions import LaunchConfiguration
 
 from launch_ros.actions import Node
 
 
 def generate_launch_description():
-    map_frame = LaunchConfiguration('map_frame')
-
-    declare_map_frame = DeclareLaunchArgument(
-        'map_frame', default_value='camera_init',
-        description='TF frame for map (use "map" with Nav2 bridge)')
-
     elevation_node = Node(
         package='fast_lio',
         executable='elevation_mapping_node',
@@ -28,8 +20,8 @@ def generate_launch_description():
             {'sensor_height': 0.63},
             {'ceiling_cutoff': 2.0},
             {'input_topic': '/cloud_registered'},
-            {'map_frame_id': map_frame},
-            {'publish_frame_id': map_frame},
+            {'map_frame_id': 'map'},
+            {'publish_frame_id': 'map'},
             {'robot_frame_id': 'body'},
             {'inflation_radius': 0.5},
             {'cost_scaling_factor': 5.0},
@@ -38,6 +30,5 @@ def generate_launch_description():
     )
 
     return LaunchDescription([
-        declare_map_frame,
         elevation_node,
     ])

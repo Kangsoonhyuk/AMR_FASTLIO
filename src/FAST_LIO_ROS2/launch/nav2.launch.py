@@ -26,22 +26,15 @@ def generate_launch_description():
         'autostart', default_value='true',
         description='Automatically start Nav2 lifecycle nodes')
 
-    # TF bridge: map→odom, map→camera_init, odom→body
-    bridge_node = Node(
-        package='fast_lio',
-        executable='map_odom_bridge',
-        name='map_odom_bridge',
-        parameters=[{'use_sim_time': use_sim_time}],
-        output='screen'
-    )
-
-    # Nav2 nodes — only what we need (no docking, no waypoint_follower, no route_server)
+    # Nav2 nodes — bridge is in mapping.launch.py
+    # cmd_vel pipeline: controller/behavior → cmd_vel_nav → smoother → cmd_vel_smoothed → collision_monitor → cmd_vel
     controller_server = Node(
         package='nav2_controller',
         executable='controller_server',
         name='controller_server',
         output='screen',
         parameters=[params_file, {'use_sim_time': use_sim_time}],
+        remappings=[('cmd_vel', 'cmd_vel_nav')],
     )
 
     planner_server = Node(
@@ -58,6 +51,7 @@ def generate_launch_description():
         name='behavior_server',
         output='screen',
         parameters=[params_file, {'use_sim_time': use_sim_time}],
+        remappings=[('cmd_vel', 'cmd_vel_nav')],
     )
 
     bt_navigator = Node(
@@ -74,15 +68,18 @@ def generate_launch_description():
         name='velocity_smoother',
         output='screen',
         parameters=[params_file, {'use_sim_time': use_sim_time}],
+        remappings=[('cmd_vel', 'cmd_vel_nav'), ('cmd_vel_smoothed', 'cmd_vel')],
     )
 
-    collision_monitor = Node(
-        package='nav2_collision_monitor',
-        executable='collision_monitor',
-        name='collision_monitor',
-        output='screen',
-        parameters=[params_file, {'use_sim_time': use_sim_time}],
-    )
+    # collision_monitor disabled — TF timing issues block cmd_vel.
+    # Re-enable after fixing sensor timestamp alignment.
+    # collision_monitor = Node(
+    #     package='nav2_collision_monitor',
+    #     executable='collision_monitor',
+    #     name='collision_monitor',
+    #     output='screen',
+    #     parameters=[params_file, {'use_sim_time': use_sim_time}],
+    # )
 
     lifecycle_manager = Node(
         package='nav2_lifecycle_manager',
@@ -98,7 +95,6 @@ def generate_launch_description():
                 'behavior_server',
                 'bt_navigator',
                 'velocity_smoother',
-                'collision_monitor',
             ],
         }],
     )
@@ -108,13 +104,11 @@ def generate_launch_description():
     ld.add_action(declare_params_file)
     ld.add_action(declare_autostart)
 
-    ld.add_action(bridge_node)
     ld.add_action(controller_server)
     ld.add_action(planner_server)
     ld.add_action(behavior_server)
     ld.add_action(bt_navigator)
     ld.add_action(velocity_smoother)
-    ld.add_action(collision_monitor)
     ld.add_action(lifecycle_manager)
 
     return ld

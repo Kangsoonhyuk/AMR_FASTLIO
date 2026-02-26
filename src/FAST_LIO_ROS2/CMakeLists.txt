@@ -122,11 +122,11 @@ target_include_directories(cloud_merge_node PUBLIC
 target_link_libraries(cloud_merge_node ${PCL_LIBRARIES} Eigen3::Eigen)
 ament_target_dependencies(cloud_merge_node ${dependencies})
 
-# Map-Odom TF Bridge Node (FAST-LIO → Nav2)
+# Static TF Bridge Node (map→camera_init, map→odom)
 add_executable(map_odom_bridge
   src/map_odom_bridge.cpp
 )
-ament_target_dependencies(map_odom_bridge rclcpp tf2_ros tf2_geometry_msgs geometry_msgs nav_msgs sensor_msgs)
+ament_target_dependencies(map_odom_bridge rclcpp tf2_ros geometry_msgs)
 
 # Attach custom msg typesupport
 rosidl_get_typesupport_target(cpp_typesupport_target

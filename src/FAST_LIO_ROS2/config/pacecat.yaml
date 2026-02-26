@@ -41,8 +41,7 @@
             scan_publish_en:  true
             dense_publish_en: true
             scan_bodyframe_pub_en: true
-            map_en: true
-            tf_en: true          # Set false when using map_odom_bridge (Nav2)
+            map_en: false
 
         pcd_save:
             pcd_save_en: true
