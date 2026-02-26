@@ -1,37 +1,29 @@
-# Donkibot Workspace
+# DONKIBOT(AMR) Autonomous Driving Manual
 
-Donkibot AMR(Autonomous Mobile Robot) 프로젝트의 ROS 2 워크스페이스입니다.
-PaceCat 단선 LiDAR + ToF 카메라 합성 포인트클라우드 기반 FAST-LIO2 SLAM과 실시간 Elevation Mapping을 수행합니다.
-
-<!-- Donkibot 로봇 사진 -->
-![Donkibot](docs/images/donkibot.jpg)
-
----
-
-## System
+DONKEYBOTI 캐터필러 AMR의 자율주행 시스템 매뉴얼입니다.
+PaceCat 단선 LiDAR + ToF 카메라 합성 포인트클라우드 기반 FAST-LIO2 SLAM과 Nav2 자율주행을 수행합니다.
 
 | 항목 | 사양 |
 |------|------|
 | Board | Qualcomm Dragonwing IQ-9075 (ARM) |
 | OS | Ubuntu 24.04 LTS |
 | ROS | ROS 2 Jazzy |
-
-## Hardware
+| Robot | DONKEYBOTI 캐터필러 AMR (1.432m x 0.85m) |
 
 | 장치 | 모델 | 연결 | ROS Topic |
 |------|------|------|-----------|
 | LiDAR | PaceCat LDS-M300 (단선) | Ethernet `192.168.1.103:6543` | `/pointcloud`, `/imu` |
 | Camera | MRDVS S10 Ultra (ToF + RGB) | Ethernet `192.168.30.82` | `/lx_camera_node/LxCamera_Cloud` |
-| Motor | Serial via omorobot | `/dev/ttyUSB0` @ 115200 | `/cmd_vel`, `/odom` |
+| Motor | omorobot Serial | `/dev/ttyUSB0` @ 115200 | `/cmd_vel`, `/odom` |
 | IMU | PaceCat 내장 (LiDAR 내부) | LiDAR와 동일 | `/imu` |
 
 ---
 
-## 초기 설정 가이드 (새 보드)
+# Part 1. 초기 설정 가이드
 
 완전히 초기화된 Qualcomm 보드에서 처음부터 세팅하는 과정입니다.
 
-### 1. ROS 2 Jazzy 설치
+## 1.1 ROS 2 Jazzy 설치
 
 ```bash
 # locale
@@ -64,7 +56,7 @@ echo "source /opt/ros/jazzy/setup.bash" >> ~/.bashrc
 source ~/.bashrc
 ```
 
-### 2. 시스템 의존성 설치
+## 1.2 시스템 의존성 설치
 
 ```bash
 # 빌드 도구
@@ -82,38 +74,44 @@ sudo apt install -y \
   ros-jazzy-cv-bridge \
   ros-jazzy-image-transport
 
+# Nav2 의존성
+sudo apt install -y \
+  ros-jazzy-navigation2 \
+  ros-jazzy-nav2-bringup
+
 # omorobot 시리얼 통신
 sudo apt install -y python3-serial
 ```
 
-### 3. LX Camera SDK 설치
+## 1.3 LX Camera SDK 설치
 
 LX Camera 드라이버는 `/opt/Lanxin-MRDVS/`에 SDK가 설치되어 있어야 합니다.
-제조사 제공 `.deb` 패키지로 설치합니다.
 
 ```bash
-# 제조사 제공 SDK 설치 (예시)
+# 제조사 제공 SDK 설치
 sudo dpkg -i Lanxin-MRDVS_*.deb
-# 설치 후 /opt/Lanxin-MRDVS/include, /opt/Lanxin-MRDVS/lib 확인
-ls /opt/Lanxin-MRDVS/
+
+# 설치 확인
+ls /opt/Lanxin-MRDVS/include /opt/Lanxin-MRDVS/lib
 ```
 
-### 4. 네트워크 설정
+## 1.4 네트워크 설정
 
 LiDAR와 Camera가 같은 이더넷 인터페이스(`end0`)에 별도 서브넷으로 연결됩니다.
 
+| 장치 | 서브넷 | Host IP | Device IP |
+|------|--------|---------|-----------|
+| PaceCat LiDAR | 192.168.1.x/24 | 192.168.1.5 | 192.168.1.103 |
+| LX Camera | 192.168.30.x/24 | 192.168.30.100 | 192.168.30.82 |
+
 ```bash
-# end0 인터페이스에 두 개의 IP 할당
-sudo ip addr add 192.168.1.5/24 dev end0     # LiDAR 서브넷
-sudo ip addr add 192.168.30.100/24 dev end0  # Camera 서브넷
+# 임시 설정
+sudo ip addr add 192.168.1.5/24 dev end0
+sudo ip addr add 192.168.30.100/24 dev end0
 sudo ip link set end0 up
 ```
 
-영구 적용을 위해 netplan 설정:
-
-```bash
-sudo nano /etc/netplan/01-network.yaml
-```
+영구 적용 (`/etc/netplan/01-network.yaml`):
 
 ```yaml
 network:
@@ -128,34 +126,27 @@ network:
 
 ```bash
 sudo netplan apply
-```
 
-연결 확인:
-
-```bash
+# 연결 확인
 ping 192.168.1.103   # LiDAR
 ping 192.168.30.82   # Camera
 ```
 
-### 5. 워크스페이스 클론 및 빌드
+## 1.5 워크스페이스 클론 및 빌드
 
 ```bash
 cd ~
-git clone https://github.com/Kangsoonhyuk/AMR_FASTLIO.git donkibot_ws
+git clone https://github.com/Kangsoonhyuk/FASTLIO_AMR.git donkibot_ws
 cd donkibot_ws
 
-# 빌드
 source /opt/ros/jazzy/setup.bash
 colcon build --symlink-install
 
-# bashrc에 워크스페이스 source 추가
 echo "source ~/donkibot_ws/install/setup.bash" >> ~/.bashrc
 source ~/.bashrc
 ```
 
-### 6. 시리얼 포트 권한
-
-모터 제어를 위해 시리얼 포트 접근 권한이 필요합니다.
+## 1.6 시리얼 포트 권한
 
 ```bash
 sudo usermod -aG dialout $USER
@@ -164,45 +155,13 @@ sudo usermod -aG dialout $USER
 
 ---
 
-## Package Structure
+# Part 2. 실행 방법
 
-```
-donkibot_ws/
-├── omorobot/                              # 로봇 기본 패키지
-│   ├── omorobot_bringup/                  #   통합 launch (모터 + URDF TF)
-│   ├── omorobot_description/              #   URDF, mesh (DONKEYBOTI)
-│   ├── omorobot_robot/                    #   모터 제어, odometry, encoder
-│   ├── omorobot_teleop/                   #   키보드/조이스틱 원격 조작
-│   └── omorobot_navigation2/              #   Nav2 연동
-│
-├── src/
-│   ├── m300/M300-ROS2/                    # PaceCat M300 LiDAR 드라이버
-│   │   └── pacecat_m300_driver/           #   /pointcloud, /imu 발행
-│   │
-│   ├── CameraSDK/                         # LX Camera (MRDVS S10) 드라이버
-│   │   └── .../lx_camera_ros/             #   /lx_camera_node/LxCamera_Cloud 발행
-│   │
-│   └── FAST_LIO_ROS2/                     # FAST-LIO2 SLAM + 커스텀 노드
-│       ├── config/pacecat.yaml            #   SLAM 설정
-│       ├── launch/
-│       │   ├── mapping.launch.py          #   FAST-LIO SLAM 실행
-│       │   ├── cloud_merge.launch.py      #   포인트클라우드 합성
-│       │   └── fastlio_elevation.launch.py#   Elevation Map + Costmap
-│       └── src/
-│           ├── laserMapping.cpp           #   FAST-LIO2 SLAM 알고리즘
-│           ├── cloud_merge_node.cpp       #   PaceCat + LX Camera 합성
-│           └── elevation_mapping_node.cpp #   Elevation/Costmap 생성
-│
-└── bag/                                   # 녹화 스크립트
-    ├── start_sensors_only.sh              #   센서만 실행
-    └── stop_all.sh                        #   전체 종료
-```
+Qualcomm 보드 전원을 켠 후 자율주행까지의 실행 절차입니다.
 
----
+## 2.1 전체 Launch 순서
 
-## Launch 순서
-
-총 5~6개의 launch를 순서대로 실행합니다. 각 터미널에서 하나씩 실행하세요.
+각 터미널에서 하나씩 순서대로 실행합니다.
 
 ```bash
 # 1. 로봇 기본 (모터 제어 + URDF TF 발행)
@@ -211,333 +170,378 @@ ros2 launch omorobot_bringup bringup_launch.py
 # 2. PaceCat LiDAR + IMU
 ros2 launch pacecat_m300_driver LDS-M300-E.launch
 
-# 3. LX Camera (ToF 포인트클라우드 + RGB)
+# 3. LX Camera (ToF 포인트클라우드)
 ros2 launch lx_camera_ros lx_camera_ros.launch.py enable_rviz:=false
 
 # 4. 포인트클라우드 합성 (PaceCat + LX Camera → /merged_cloud)
 ros2 launch fast_lio cloud_merge.launch.py
 
-# 5. FAST-LIO SLAM
+# 5. FAST-LIO SLAM + TF bridge
 ros2 launch fast_lio mapping.launch.py
 
-# 6. (선택) Elevation Map + Costmap
+# 6. Elevation Map (Nav2용 /map 생성)
 ros2 launch fast_lio fastlio_elevation.launch.py
+
+# 7. Nav2 자율주행
+ros2 launch fast_lio nav2.launch.py
 ```
 
-> LX Camera 없이 LiDAR만 사용하려면 3, 4번을 건너뛰고,
-> `pacecat.yaml`에서 `lid_topic`을 `/pointcloud`로 변경하면 됩니다.
+> **LX Camera 없이 LiDAR만 사용:** 3, 4번을 건너뛰고 `pacecat.yaml`에서 `lid_topic`을 `/pointcloud`로 변경
+
+> **FAST-LIO 시작 직후:** IMU 초기화를 위해 1~2초간 정지 상태 유지 필요
+
+## 2.2 RViz에서 Goal Pose 설정
+
+1. 별도 PC에서 RViz2 실행 (같은 ROS_DOMAIN_ID 필요)
+2. `2D Goal Pose` 버튼 클릭
+3. 맵 위에서 목표 지점과 방향을 드래그하여 설정
+4. Nav2가 자동으로 경로 계획 → 로봇 이동 시작
+
+## 2.3 수동 조작 (cmd_vel 직접 발행)
+
+```bash
+# 직진 (0.1 m/s)
+ros2 topic pub /cmd_vel geometry_msgs/msg/Twist "{linear: {x: 0.1}, angular: {z: 0.0}}" -1
+
+# 제자리 회전 (0.3 rad/s)
+ros2 topic pub /cmd_vel geometry_msgs/msg/Twist "{linear: {x: 0.0}, angular: {z: 0.3}}" -1
+
+# 정지
+ros2 topic pub /cmd_vel geometry_msgs/msg/Twist "{linear: {x: 0.0}, angular: {z: 0.0}}" -1
+```
+
+## 2.4 상태 확인 명령어
+
+```bash
+# TF tree 확인
+ros2 run tf2_tools view_frames
+
+# 토픽 리스트
+ros2 topic list
+
+# FAST-LIO odometry 확인
+ros2 topic echo /Odometry --field pose.pose.position
+
+# cmd_vel 확인
+ros2 topic echo /cmd_vel
+
+# 타임스탬프 확인 (epoch ~1.7x10^9 이어야 정상)
+ros2 topic echo /pointcloud --field header.stamp
+```
+
+## 2.5 문제 해결
+
+| 증상 | 원인 | 해결 |
+|------|------|------|
+| LiDAR 연결 안 됨 | end0에 IP 미설정 | `sudo ip addr add 192.168.1.5/24 dev end0` |
+| 모터 연결 안 됨 | 시리얼 권한 | `sudo usermod -aG dialout $USER` + 재로그인 |
+| FAST-LIO 시작 후 정지 | IMU 미초기화 | 1~2초 정지 후 천천히 이동 |
+| Nav2 Goal 설정해도 안 움직임 | TF 또는 타임스탬프 | 2.4절 확인 명령어로 디버깅 |
+| costmap 업데이트 안 됨 | 포인트클라우드 타임스탬프 불일치 | `/pointcloud`의 stamp가 epoch인지 확인 |
+| Elevation Map에 body 주변 장애물 | 자체 구조물 간섭 | `robot_radius` 파라미터 증가 |
 
 ---
 
-## 코드 상세 설명
+# Part 3. 시스템 아키텍처 및 코드 상세
 
-### 1. `cloud_merge_node.cpp` — 포인트클라우드 합성
+## 3.1 전체 데이터 흐름
 
-PaceCat LiDAR(단선)와 LX Camera(ToF)의 포인트클라우드를 하나로 합칩니다.
+```
+PaceCat M300                  LX Camera (ToF)
+  /pointcloud, /imu             /lx_camera_node/LxCamera_Cloud
+  (epoch timestamp)             │
+       │                        │
+       └──────┐    ┌────────────┘
+              ▼    ▼
+         cloud_merge_node
+              │
+         /merged_cloud (base_scan frame, epoch timestamp)
+              │
+              ▼
+      FAST-LIO (laserMapping)
+         ├── /Odometry                   (자세 추정)
+         ├── /cloud_registered           (camera_init frame)
+         ├── /cloud_registered_body      (body frame)
+         ├── /path                       (이동 궤적)
+         └── TF: camera_init → body      (동적, ~10Hz)
+              │
+              ├──────────────────────────────────┐
+              ▼                                  ▼
+     elevation_mapping_node                  Nav2 Stack
+         ├── /map (OccupancyGrid)          ┌─────────────────────────┐
+         ├── /costmap                      │ SmacPlanner2D (Global)  │
+         └── /elevation_points             │ DWBLocalPlanner (Local) │
+                                           │ velocity_smoother       │
+                                           └──────────┬──────────────┘
+                                                      │
+                                                  /cmd_vel
+                                                      │
+                                                      ▼
+                                               robot_control
+                                              (Serial → 모터)
+```
 
-**동작 원리:**
-1. `/pointcloud` (PaceCat)와 `/lx_camera_node/LxCamera_Cloud` (LX Camera)를 각각 구독
-2. LX Camera 포인트를 TF(`lx_camera_link → base_scan`)로 좌표 변환
+## 3.2 Nav2 cmd_vel 파이프라인
+
+```
+controller_server ─┐
+                   ├──→ /cmd_vel_nav ──→ velocity_smoother ──→ /cmd_vel ──→ robot_control
+behavior_server  ──┘
+```
+
+- controller_server, behavior_server의 출력이 `/cmd_vel_nav`로 remapping
+- velocity_smoother가 평활화 후 `/cmd_vel`로 발행
+- robot_control이 `/cmd_vel` (geometry_msgs/Twist) 구독하여 모터 구동
+- collision_monitor는 현재 비활성화 (TF 안정성 확보 후 재활성화 예정)
+
+### 속도 제한
+
+| 단계 | linear.x 최대 | angular.z 최대 |
+|------|--------------|----------------|
+| DWB 컨트롤러 | 0.4 m/s | 0.4 rad/s |
+| velocity_smoother | 0.5 m/s | 0.5 rad/s |
+| omorobot 하드웨어 | 0.6 m/s | 0.5 rad/s |
+
+조절: `nav2_params.yaml`의 DWB `max_vel_x`, `max_vel_theta` + velocity_smoother `max_velocity`
+
+### Global Planner
+
+- **SmacPlanner2D** (A* 그리드 탐색)
+- global_costmap: `map` 프레임, elevation_mapping `/map` 사용 (static_layer + inflation_layer)
+- 해상도 0.1m, `allow_unknown: true`
+
+### Local Planner
+
+- **DWBLocalPlanner** (Dynamic Window Approach)
+- local_costmap: `odom` 프레임, 5m x 5m rolling window, 해상도 0.05m
+- 센서: `/merged_cloud` (PointCloud2)
+- 캐터필러 전용: `max_vel_y: 0.0`, `vy_samples: 0` (횡방향 이동 비활성화)
+- critics: RotateToGoal, Oscillation, BaseObstacle, GoalAlign, PathAlign, PathDist, GoalDist
+
+## 3.3 TF Tree
+
+```
+map ──(static identity)──→ camera_init ──(FAST-LIO dynamic)──→ body (IMU)
+ │                                                               │
+ └──(static identity)──→ odom                                    ├── base_scan (Rz(-90°))
+                                                                 │
+                                                                 └── base_link (Rz(-90°) + offset)
+                                                                       │
+                                                                       ├── base_footprint (-0.1005m z)
+                                                                       ├── wheel_left_link
+                                                                       └── wheel_right_link
+```
+
+| TF | 발행자 | 타입 | 설명 |
+|----|--------|------|------|
+| `map → camera_init` | map_odom_bridge | static | Identity. FAST-LIO 원점 = map 원점 |
+| `map → odom` | map_odom_bridge | static | Identity. Nav2 local_costmap용 |
+| `camera_init → body` | FAST-LIO | dynamic (~10Hz) | SLAM 결과 (로봇 자세) |
+| `body → base_scan` | URDF | static | Rz(-90°). LiDAR 프레임 |
+| `body → base_link` | URDF | static | Rz(-90°) + (0, 0.335, -0.5295) |
+| `base_link → base_footprint` | URDF | static | (0, 0, -0.1005) |
+
+**odom → base_footprint TF는 비활성화.** FAST-LIO가 유일한 로컬라이제이션 소스이며, 캐터필러 로봇은 트랙 슬립으로 wheel odometry가 부정확합니다.
+
+## 3.4 타임스탬프 전략
+
+### 문제
+
+PaceCat M300은 PTP 시간 동기화 미설정 시 센서 부팅 후 경과 시간(~4850초)을 타임스탬프로 사용합니다. ROS 2의 TF2는 Unix epoch 시간(~1.77 x 10^9초) 기반 버퍼를 사용하므로, 센서 시간으로 TF lookup 시 약 17억 초 차이로 인해 변환을 찾을 수 없습니다.
+
+```
+센서 타임스탬프로 TF lookup 시:
+  TF 버퍼: camera_init → body @ t=1772116800s (epoch)
+  Nav2 요청: "t=4850s의 변환을 찾아줘"
+  → 버퍼에 해당 시각 없음 → 실패
+```
+
+### 해결
+
+PaceCat 드라이버에서 `data->timestamp` 대신 `rclcpp::Clock::now()` (epoch)를 사용합니다.
+IMU, PointCloud, CustomMsg 세 출력 모두 동일하게 epoch으로 전환하여,
+FAST-LIO 내부 IMU-LiDAR 동기화는 동일한 시간 도메인에서 동작합니다.
+포인트별 `offset_time`(스캔 내 상대 시간)은 하드웨어 값을 유지하므로 모션 보정에 영향 없습니다.
+
+```
+변경 전: 센서 → data->timestamp(4850s) → FAST-LIO → TF(4850s)    → Nav2 실패
+변경 후: 센서 → clock->now()(epoch)     → FAST-LIO → TF(epoch)   → Nav2 성공
+```
+
+## 3.5 주요 코드 상세
+
+### cloud_merge_node.cpp — 포인트클라우드 합성
+
+PaceCat LiDAR(단선)와 LX Camera(ToF)의 포인트클라우드를 하나의 `/merged_cloud`로 합칩니다.
+
+**동작:**
+1. `/pointcloud` (PaceCat)와 `/lx_camera_node/LxCamera_Cloud` (LX Camera) 구독
+2. LX Camera 포인트를 TF로 `lx_camera_link → base_scan` 좌표 변환
 3. LX Camera 포인트를 VoxelGrid 다운샘플링 (기본 0.03m)
-4. PaceCat 포인트 수신 시 (10Hz 기준), 변환된 LX Camera 포인트를 합쳐서 `/merged_cloud`로 발행
+4. PaceCat 수신 시(~10Hz), LX Camera 포인트와 합쳐서 발행
+5. `z_max_from_footprint` 이상 높이의 포인트 필터링
 
-**왜 필요한가?**
 PaceCat M300은 단선 LiDAR라 수평 한 줄만 스캔합니다. LX Camera의 3D ToF 포인트를 합성하면 수직 방향 정보가 보강되어 SLAM 품질이 향상됩니다.
 
-**파라미터:**
-
 | 파라미터 | 기본값 | 설명 |
 |---------|--------|------|
-| `output_frame` | `base_scan` | 합성 결과의 좌표 프레임 |
-| `lx_voxel_size` | `0.03` | LX Camera 다운샘플링 해상도 (m) |
+| `output_frame` | `base_scan` | 출력 좌표 프레임 |
+| `lx_voxel_size` | `0.03` | LX Camera 다운샘플링 (m) |
+| `z_max_from_footprint` | `2.0` | 최대 높이 필터 (m) |
 
----
+### laserMapping.cpp — FAST-LIO2 SLAM
 
-### 2. `laserMapping.cpp` — FAST-LIO2 SLAM
+**동작:**
+1. `/merged_cloud`와 `/imu` 구독
+2. IMU로 상태 예측 (Iterated Extended Kalman Filter)
+3. LiDAR 포인트를 ikd-Tree에 등록하며 맵 업데이트
+4. `/Odometry`, `/path`, TF(`camera_init → body`) 발행
 
-FAST-LIO2(Fast LiDAR-Inertial Odometry) 알고리즘의 핵심 노드입니다.
-
-**동작 원리:**
-1. `/merged_cloud` (또는 `/pointcloud`)와 `/imu`를 구독
-2. IMU 데이터로 상태 예측 (Fast Iterated Extended Kalman Filter)
-3. LiDAR 포인트를 ikd-Tree(Incremental KD-Tree)에 등록하며 맵 업데이트
-4. 현재 자세(position + orientation)를 `/Odometry`, `/path`로 발행
-5. TF: `camera_init → body` 프레임 변환 발행
-
-**주요 설정 (`pacecat.yaml`):**
-
-| 항목 | 값 | 설명 |
-|------|-----|------|
-| `lid_topic` | `/merged_cloud` | 입력 포인트클라우드. `/pointcloud`으로 변경 시 LiDAR 단독 |
+| 설정 (pacecat.yaml) | 값 | 설명 |
+|---------------------|-----|------|
+| `lid_topic` | `/merged_cloud` | 입력 포인트클라우드 |
 | `imu_topic` | `/imu` | IMU 입력 |
-| `lidar_type` | `1` | 1=PACECAT (PointXYZI, standard format) |
+| `lidar_type` | `1` | PACECAT (PointXYZI) |
 | `scan_line` | `1` | 단선 LiDAR |
-| `scan_rate` | `10` | 10Hz 스캔 |
-| `filter_size_surf` | `0.5` | 서피스 필터 해상도 (m) |
-| `filter_size_map` | `0.5` | 맵 필터 해상도 (m) |
-| `fov_degree` | `360.0` | 360도 시야각 |
+| `scan_rate` | `10` | 10Hz |
+| `filter_size_surf` | `0.5` | 서피스 필터 (m) |
 | `det_range` | `50.0` | 최대 감지 거리 (m) |
-| `extrinsic_R` | `[0,1,0,-1,0,0,0,0,1]` | base_scan → body 회전 (Rz(-90°)) |
-| `extrinsic_T` | `[0,0,0]` | LiDAR-IMU 동일 위치 (내장) |
+| `extrinsic_R` | `[0,1,0,-1,0,0,0,0,1]` | base_scan → body (Rz(-90°)) |
+| `extrinsic_T` | `[0,0,0]` | LiDAR-IMU 동일 위치 (내장 IMU) |
 
-**출력 토픽:**
+### elevation_mapping_node.cpp — Elevation Map
 
-| 토픽 | 타입 | 설명 |
-|------|------|------|
-| `/Odometry` | `nav_msgs/Odometry` | 현재 로봇 자세 |
-| `/path` | `nav_msgs/Path` | 이동 궤적 |
-| `/cloud_registered` | `sensor_msgs/PointCloud2` | 등록된 포인트클라우드 (map 프레임) |
-| `/cloud_registered_body` | `sensor_msgs/PointCloud2` | body 프레임 포인트클라우드 |
+FAST-LIO 출력 `/cloud_registered`를 받아 2.5D Elevation Map과 Costmap을 생성합니다.
 
----
-
-### 3. `elevation_mapping_node.cpp` — Elevation Map + Costmap 생성
-
-FAST-LIO가 출력한 `/cloud_registered` 포인트클라우드를 받아 2.5D Elevation Map과 Navigation용 Costmap을 생성합니다.
-
-**전체 파이프라인:**
-
+**파이프라인:**
 ```
-/cloud_registered (3D points)
-    │
-    ▼
-[cloudCallback] ── body 근처 포인트 필터링 (손잡이 등 자체 차폐 제거)
-    │
-    ▼
-[elevation_map_] ── z_histogram에 높이별 hit 카운트 누적
-    │
-    ▼
-[decayHistograms] ── 1Hz로 카운트 반감 (동적 장애물 자연 소멸)
-    │
-    ▼
-[publishMap] (10Hz)
-    ├── Loop 1: 높이 히스토그램 → 지면/장애물 분류
-    │     ├── noise filter (min_valid_points 이하 무시)
-    │     ├── ceiling filter (robot 위 ceiling_cutoff 이상 무시)
-    │     └── obstacle check (지면~최고점 높이차 > obstacle_height_thresh → 장애물)
-    │
-    ├── Loop 2: Robot Footprint Correction
-    │     └── body 중심 robot_radius 이내 → 무조건 free (force_free)
-    │
-    ├── Loop 2.5: Speckle Filter (고립된 단일 장애물 셀 제거)
-    │
-    ├── Loop 3: Gradient Check (PCA)
-    │     ├── 주변 9셀로 평면 피팅 → 경사도 계산
-    │     └── max_slope_degree 초과 시 장애물
-    │
-    ├── Hole Filling: unknown 셀 중 free 이웃 있으면 free로 보간
-    │
-    └── Costmap: BFS 거리 변환 → inflation 적용
+/cloud_registered → body 근처 필터링 → z_histogram 누적 → decay(1Hz)
+    → 지면/장애물 분류 → footprint clear → speckle filter
+    → gradient check(PCA) → hole filling → BFS costmap(inflation)
 ```
 
-**핵심 기능 설명:**
-
-- **z_histogram**: 각 그리드 셀에 5cm 단위로 높이별 포인트 히트 수를 누적합니다. `min_valid_points` 이상 히트된 높이만 유효한 데이터로 간주해 노이즈를 필터링합니다.
-
-- **Body 포인트 필터링**: `cloudCallback`에서 TF로 body 위치를 구한 뒤, `robot_radius` 이내의 포인트는 히스토그램에 넣지 않습니다. LiDAR 뒤 손잡이 같은 자체 구조물의 간섭을 원천 차단합니다.
-
-- **Histogram Decay**: 1Hz로 모든 히스토그램 카운트를 절반으로 감쇠합니다. 계속 관측되는 벽은 카운트가 유지되고, 사람이 지나간 후 관측이 끊기면 2~3초 내 카운트가 `min_valid_points` 이하로 떨어져 자연 소멸합니다.
-
-- **Force Free**: Robot Footprint 영역은 `force_free` 플래그가 설정되어 gradient check도 건너뛰고 무조건 free(0)로 처리됩니다.
-
-- **Costmap**: BFS(너비 우선 탐색) 기반 거리 변환으로 장애물로부터의 거리를 계산하고, `robot_radius` 이내는 lethal(100), `inflation_radius` 이내는 지수 감쇠 비용을 부여합니다.
-
-**파라미터:**
+- **z_histogram:** 5cm 단위 높이별 히트 카운트, `min_valid_points` 이하는 노이즈로 무시
+- **Histogram Decay:** 1Hz로 카운트 반감 → 동적 장애물 2~3초 내 소멸
+- **Body 필터링:** `robot_radius` 이내 포인트 제거 (손잡이 등 자체 구조물 차폐 방지)
 
 | 파라미터 | 기본값 | 설명 |
 |---------|--------|------|
-| `grid_resolution` | `0.1` | 그리드 셀 크기 (m). 작을수록 정밀하지만 연산 증가 |
-| `robot_height` | `2.0` | 로봇 높이 (m). 이 높이 이상의 gap은 별도 공간으로 분리 |
-| `obstacle_height_thresh` | `0.4` | 지면 대비 이 높이 이상 돌출 시 장애물 (m) |
-| `max_slope_degree` | `45.0` | 이 경사도 초과 시 장애물 (도) |
-| `min_valid_points` | `5` | 유효 데이터로 인정하는 최소 히트 수 (노이즈 필터) |
-| `sensor_height` | `0.63` | 센서 높이 (m). footprint 보정 시 지면 높이 추정에 사용 |
-| `ceiling_cutoff` | `2.0` | 로봇 위 이 높이 이상은 천장으로 무시 (m) |
-| `robot_radius` | `0.6` | body 기준 이 반경 내 포인트 필터링 + footprint 클리어 (m) |
-| `inflation_radius` | `1.0` | 장애물 주변 inflation 반경 (m) |
-| `cost_scaling_factor` | `5.0` | inflation 비용 감쇠 계수. 클수록 빠르게 감쇠 |
+| `grid_resolution` | `0.1` | 셀 크기 (m) |
+| `obstacle_height_thresh` | `0.4` | 장애물 높이 (m) |
+| `max_slope_degree` | `45.0` | 최대 경사도 |
+| `robot_radius` | `0.6` | 필터링/클리어 반경 (m) |
+| `inflation_radius` | `0.5` | 장애물 inflation (m) |
 
-**출력 토픽:**
+| 출력 토픽 | 주기 | 설명 |
+|----------|------|------|
+| `/map` | 10Hz | Local Elevation Map |
+| `/costmap` | 10Hz | Inflation Costmap |
+| `/total_map` | 0.2Hz | 전체 탐사 이력 맵 |
 
-| 토픽 | 주기 | 설명 |
-|------|------|------|
-| `/map` | 10Hz | 로봇 주변 Local Elevation Map (OccupancyGrid) |
-| `/costmap` | 10Hz | Inflation 적용된 Costmap (OccupancyGrid) |
-| `/total_map` | 0.2Hz | 전체 탐사 이력 맵 (OccupancyGrid) |
-| `/elevation_points` | 10Hz | Elevation 시각화 (PointCloud2, 빨강=장애물 초록=지면) |
+### map_odom_bridge.cpp — Static TF Bridge
 
----
+FAST-LIO 좌표계를 Nav2 좌표계로 연결하는 static TF를 발행합니다.
+- `map → camera_init` (identity): FAST-LIO 원점 = map 원점
+- `map → odom` (identity): Nav2 local_costmap의 global_frame
 
-### 4. PaceCat M300 드라이버
+mapping.launch.py에서 FAST-LIO와 함께 자동 실행됩니다.
 
-PaceCat LDS-M300 단선 LiDAR의 ROS 2 드라이버입니다.
+### PaceCat M300 드라이버 (driver.cpp)
 
-**설정 파일:** `pacecat_m300_driver/params/LDS-M300-E.yaml`
+**타임스탬프:** `clock->now()` (epoch) 사용. PTP 미설정 환경에서 Nav2 TF 호환성 확보.
 
-| 항목 | 값 | 설명 |
-|------|-----|------|
-| `frame_id` | `base_scan` | 포인트클라우드 프레임 ID |
-| `lidar_ip` | `192.168.1.103` | LiDAR IP 주소 |
-| `lidar_port` | `6543` | 데이터 포트 |
-| `adapter` | `end0` | 네트워크 인터페이스 |
-| `output_pointcloud` | `true` | PointCloud2 발행 여부 |
-| `output_imu` | `true` | IMU 데이터 발행 여부 |
+| 발행 토픽 | 타입 | 설명 |
+|----------|------|------|
+| `/pointcloud` | PointCloud2 | x, y, z, intensity, tag, line, timestamp |
+| `/imu` | sensor_msgs/Imu | 내장 IMU (가속도, 각속도) |
+| `/custommsg` | CustomMsg | PaceCat 전용 포맷 |
 
-**발행 토픽:**
-- `/pointcloud` — `PointCloud2` (x, y, z, intensity, tag, line, timestamp)
-- `/imu` — `sensor_msgs/Imu`
-- `/custommsg` — PaceCat 전용 포맷 (CustomMsg)
-
----
-
-### 5. Omorobot 로봇 제어
-
-Donkibot 본체(DONKEYBOTI)의 모터 제어, odometry, TF 발행을 담당합니다.
-
-**주요 파라미터 (`DONKEYBOTI.yaml`):**
+### robot_control.py — 모터 제어
 
 | 항목 | 값 |
 |------|-----|
-| 포트 | `/dev/ttyUSB0` @ 115200 |
+| 구독 | `/cmd_vel` (geometry_msgs/Twist) |
+| 발행 | `/odom`, `/joint_states` |
 | 바퀴 간격 | 0.555m |
-| 바퀴 반지름 | 0.1m |
-| 기어비 | 25.0 |
 | 최대 선속도 | 0.6 m/s |
 | 최대 각속도 | 0.5 rad/s |
+| odom→base_footprint TF | 비활성화 (FAST-LIO 사용) |
 
-**구독:** `/cmd_vel` (Twist)
-**발행:** `/odom` (Odometry), `/joint_states`, TF(`odom → base_footprint`)
-
----
-
-## TF Tree
-
-<!-- TF 트리 다이어그램 사진 -->
-![TF Tree](docs/images/tf_tree.png)
+## 3.6 Package Structure
 
 ```
-camera_init ─── body (IMU 프레임, FAST_LIO 발행)
-                  │
-                  ├── base_scan (LiDAR 프레임, Rz(-90°))
-                  │
-                  └── base_link (로봇 중심, Rz(-90°) + offset)
-                          │
-                          ├── base_footprint (지면 접촉점)
-                          ├── wheel_left_link
-                          └── wheel_right_link
+donkibot_ws/
+├── omorobot/                              # 로봇 기본 패키지
+│   ├── omorobot_bringup/                  #   통합 launch (모터 + URDF TF)
+│   ├── omorobot_description/              #   URDF, mesh (DONKEYBOTI)
+│   ├── omorobot_robot/                    #   모터 제어, odometry
+│   └── omorobot_teleop/                   #   키보드/조이스틱 원격 조작
+│
+├── src/
+│   ├── m300/M300-ROS2/                    # PaceCat M300 LiDAR 드라이버
+│   │   └── pacecat_m300_driver/
+│   │
+│   ├── CameraSDK/                         # LX Camera (MRDVS S10) 드라이버
+│   │   └── .../lx_camera_ros/
+│   │
+│   └── FAST_LIO_ROS2/                     # FAST-LIO2 SLAM + 커스텀 노드
+│       ├── config/
+│       │   ├── pacecat.yaml               #   SLAM 설정
+│       │   └── nav2_params.yaml           #   Nav2 설정
+│       ├── launch/
+│       │   ├── mapping.launch.py          #   FAST-LIO + TF bridge
+│       │   ├── cloud_merge.launch.py      #   포인트클라우드 합성
+│       │   ├── fastlio_elevation.launch.py#   Elevation Map
+│       │   └── nav2.launch.py             #   Nav2 자율주행
+│       └── src/
+│           ├── laserMapping.cpp
+│           ├── cloud_merge_node.cpp
+│           ├── elevation_mapping_node.cpp
+│           └── map_odom_bridge.cpp
+│
+└── bag/
+    └── start_sensors_only.sh
 ```
 
-- `camera_init → body`: FAST-LIO가 발행 (SLAM 결과)
-- `body → base_scan`: URDF 정의, Rz(-90°) 회전
-- `body → base_link`: URDF 정의, Rz(-90°) + (0, 0.335, -0.5295) 오프셋
-- `odom → base_footprint`: omorobot_robot이 발행 (wheel odometry)
+## 3.7 Topic 전체 목록
 
----
-
-## Topic 구조
-
-### 센서 토픽
-
+### 센서
 ```
-/pointcloud                         ← PaceCat LiDAR (base_scan 프레임)
-/imu                                ← PaceCat 내장 IMU
-/lx_camera_node/LxCamera_Cloud      ← LX Camera ToF 포인트클라우드
-/lx_camera_node/LxCamera_Rgb        ← LX Camera RGB 이미지
+/pointcloud                         ← PaceCat LiDAR (base_scan, epoch)
+/imu                                ← PaceCat 내장 IMU (epoch)
+/lx_camera_node/LxCamera_Cloud      ← LX Camera ToF
 ```
 
-### 처리 토픽
-
+### SLAM 처리
 ```
-/merged_cloud          ← cloud_merge_node 합성 결과 (base_scan 프레임)
-/cloud_registered      ← FAST-LIO 등록 포인트클라우드 (camera_init 프레임)
-/Odometry              ← FAST-LIO 자세 추정
-/path                  ← FAST-LIO 이동 궤적
-```
-
-### 맵 토픽
-
-```
-/map                   ← Local Elevation Map (10Hz)
-/costmap               ← Inflation Costmap (10Hz)
-/total_map             ← 전체 탐사 이력 맵 (0.2Hz)
-/elevation_points      ← Elevation 시각화 포인트클라우드
+/merged_cloud                       ← cloud_merge_node 합성 결과
+/cloud_registered                   ← FAST-LIO (camera_init frame)
+/cloud_registered_body              ← FAST-LIO (body frame)
+/Odometry                           ← FAST-LIO 자세 추정
+/path                               ← FAST-LIO 이동 궤적
 ```
 
----
+### Elevation Map
+```
+/map                                ← Local Elevation Map (10Hz)
+/costmap                            ← Inflation Costmap (10Hz)
+/total_map                          ← 전체 탐사 이력 맵 (0.2Hz)
+/elevation_points                   ← 시각화 포인트클라우드
+```
 
-## FAST_LIO 설정 요약 (pacecat.yaml)
+### Nav2
+```
+/cmd_vel_nav                        ← controller/behavior 출력
+/cmd_vel                            ← velocity_smoother → 모터
+/local_costmap/costmap_raw          ← 5m x 5m rolling window
+/global_costmap/costmap_raw         ← elevation /map 기반
+```
 
-| 항목 | 값 | 설명 |
-|------|-----|------|
-| `lid_topic` | `/merged_cloud` | PaceCat + LX Camera 합성. `/pointcloud` 시 LiDAR 단독 |
-| `imu_topic` | `/imu` | IMU 입력 |
-| `lidar_type` | `1` | 1=PACECAT (PointXYZI, standard format) |
-| `scan_line` | `1` | 단선 LiDAR |
-| `scan_rate` | `10` | 10Hz 스캔 |
-| `extrinsic_R` | `[0,1,0,-1,0,0,0,0,1]` | base_scan → body 회전 (Rz(-90°)) |
-| `extrinsic_T` | `[0,0,0]` | LiDAR-IMU 동일 위치 (내장) |
-| `filter_size_surf` | `0.5` | 서피스 다운샘플링 (m) |
-| `det_range` | `50.0` | 최대 감지 거리 (m) |
-| `pcd_save_en` | `true` | PCD 맵 저장 활성화 |
-
----
-
-## Network 설정
-
-LiDAR와 Camera가 같은 `end0` 인터페이스에 별도 서브넷으로 연결됩니다.
-
-| 장치 | 서브넷 | Host IP | Device IP |
-|------|--------|---------|-----------|
-| PaceCat LiDAR | 192.168.1.x/24 | 192.168.1.5 | 192.168.1.103 |
-| LX Camera | 192.168.30.x/24 | 192.168.30.100 | 192.168.30.82 |
-
----
-
-## Calibration (LiDAR ↔ Camera)
+## 3.8 Calibration (LiDAR <-> Camera)
 
 LiDAR → Camera 변환 행렬:
 ```
 R = [ 0  1  0]    t = [-0.0141]
     [ 0  0 -1]        [-0.1272]
     [-1  0  0]        [-0.0080]
-```
-
----
-
-## 문제 해결
-
-### LiDAR 연결 안 됨
-
-```bash
-# 네트워크 확인
-ip addr show end0
-ping 192.168.1.103
-
-# end0에 IP가 없으면
-sudo ip addr add 192.168.1.5/24 dev end0
-```
-
-### 모터 연결 안 됨
-
-```bash
-# 시리얼 포트 확인
-ls -l /dev/ttyUSB0
-
-# 권한 없으면
-sudo usermod -aG dialout $USER
-# 재로그인
-```
-
-### FAST-LIO 시작 후 움직이지 않음
-
-IMU 초기화를 위해 시작 후 1~2초간 정지 상태를 유지해야 합니다.
-그 후 천천히 움직이면 초기화가 완료됩니다.
-
-### Elevation Map에 body 주변 장애물이 생김
-
-`robot_radius` 파라미터를 늘려서 body 근처 포인트 필터링 범위를 확대하세요.
-
-```bash
-# fastlio_elevation.launch.py에서 수정
-{'robot_radius': 0.6}  # → 더 큰 값으로
 ```

@@ -49,9 +49,9 @@ controller_server:
       debug_trajectory_details: true
       min_vel_x: 0.0
       min_vel_y: 0.0
-      max_vel_x: 0.5
+      max_vel_x: 0.4
       max_vel_y: 0.0       # caterpillar: no lateral
-      max_vel_theta: 0.5    # conservative for tracked drive
+      max_vel_theta: 0.4    # conservative for tracked drive
       min_speed_xy: 0.0
       max_speed_xy: 0.5
       min_speed_theta: 0.0
