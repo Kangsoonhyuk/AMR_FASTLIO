@@ -592,8 +592,7 @@ template <typename T> void set_posestamp(T &out) {
 
 void publish_odometry(const rclcpp::Publisher<
                           nav_msgs::msg::Odometry>::SharedPtr pubOdomAftMapped,
-                      std::unique_ptr<tf2_ros::TransformBroadcaster> &tf_br,
-                      rclcpp::Clock::SharedPtr clock) {
+                      std::unique_ptr<tf2_ros::TransformBroadcaster> &tf_br) {
   odomAftMapped.header.frame_id = "camera_init";
   odomAftMapped.child_frame_id = "body";
   odomAftMapped.header.stamp = get_ros_time(lidar_end_time);
@@ -612,7 +611,7 @@ void publish_odometry(const rclcpp::Publisher<
 
   geometry_msgs::msg::TransformStamped trans;
   trans.header.frame_id = "camera_init";
-  trans.header.stamp = clock->now();
+  trans.header.stamp = get_ros_time(lidar_end_time);
   trans.child_frame_id = "body";
   trans.transform.translation.x = odomAftMapped.pose.pose.position.x;
   trans.transform.translation.y = odomAftMapped.pose.pose.position.y;
@@ -1056,7 +1055,7 @@ private:
       double t_update_end = omp_get_wtime();
 
       /******* Publish odometry *******/
-      publish_odometry(pubOdomAftMapped_, tf_broadcaster_, this->get_clock());
+      publish_odometry(pubOdomAftMapped_, tf_broadcaster_);
 
       /*** add the feature points to map kdtree ***/
       t3 = omp_get_wtime();

@@ -4,7 +4,7 @@
 // - LX Camera points are downsampled via VoxelGrid filter to reduce load
 // - PaceCat points pass through without transform (already in base_scan)
 // - FAST_LIO's extrinsic_R handles base_scan → body rotation
-// - Dual output: /merged_cloud (sensor timestamps for FAST-LIO) + /merged_cloud_nav (epoch timestamps for Nav2)
+// - PaceCat driver stamps with clock->now() (epoch), so timestamps are Nav2-compatible
 
 #include <rclcpp/rclcpp.hpp>
 #include <sensor_msgs/msg/point_cloud2.hpp>
@@ -42,26 +42,23 @@ public:
         this->declare_parameter<std::string>("lidar_topic", "/pointcloud");
         this->declare_parameter<std::string>("camera_topic", "/lx_camera_node/LxCamera_Cloud");
         this->declare_parameter<std::string>("output_topic", "/merged_cloud");
-        this->declare_parameter<std::string>("nav_topic", "/merged_cloud_nav");
         this->declare_parameter<double>("lx_voxel_size", 0.03);
         this->declare_parameter<double>("z_max_from_footprint", 2.0);
         this->declare_parameter<std::string>("footprint_frame", "base_footprint");
 
         this->get_parameter("output_frame", output_frame_);
-        std::string lidar_topic, camera_topic, output_topic, nav_topic;
+        std::string lidar_topic, camera_topic, output_topic;
         this->get_parameter("lidar_topic", lidar_topic);
         this->get_parameter("camera_topic", camera_topic);
         this->get_parameter("output_topic", output_topic);
-        this->get_parameter("nav_topic", nav_topic);
         this->get_parameter("lx_voxel_size", lx_voxel_size_);
         this->get_parameter("z_max_from_footprint", z_max_from_footprint_);
         this->get_parameter("footprint_frame", footprint_frame_);
 
         RCLCPP_INFO(this->get_logger(),
-            "CloudMergeNode: LiDAR[%s] + Camera[%s] -> [%s]+[%s] (frame: %s, voxel: %.2f, z_max: %.1fm from %s)",
+            "CloudMergeNode: LiDAR[%s] + Camera[%s] -> [%s] (frame: %s, voxel: %.2f, z_max: %.1fm from %s)",
             lidar_topic.c_str(), camera_topic.c_str(),
-            output_topic.c_str(), nav_topic.c_str(),
-            output_frame_.c_str(), lx_voxel_size_,
+            output_topic.c_str(), output_frame_.c_str(), lx_voxel_size_,
             z_max_from_footprint_, footprint_frame_.c_str());
 
         tf_buffer_ = std::make_shared<tf2_ros::Buffer>(this->get_clock());
@@ -78,7 +75,6 @@ public:
             std::bind(&CloudMergeNode::pacecatCallback, this, std::placeholders::_1));
 
         pub_merged_ = this->create_publisher<sensor_msgs::msg::PointCloud2>(output_topic, qos);
-        pub_merged_nav_ = this->create_publisher<sensor_msgs::msg::PointCloud2>(nav_topic, qos);
     }
 
 private:
@@ -229,16 +225,11 @@ private:
         out.header.frame_id = output_frame_;
         out.header.stamp = latest_pacecat_stamp_;
         pub_merged_->publish(out);
-
-        // Nav2 topic: same data, epoch timestamp (200ms behind to stay within TF cache)
-        out.header.stamp = this->now() - rclcpp::Duration(0, 200000000);
-        pub_merged_nav_->publish(out);
     }
 
     rclcpp::Subscription<sensor_msgs::msg::PointCloud2>::SharedPtr sub_lx_;
     rclcpp::Subscription<sensor_msgs::msg::PointCloud2>::SharedPtr sub_pacecat_;
     rclcpp::Publisher<sensor_msgs::msg::PointCloud2>::SharedPtr pub_merged_;
-    rclcpp::Publisher<sensor_msgs::msg::PointCloud2>::SharedPtr pub_merged_nav_;
 
     std::shared_ptr<tf2_ros::Buffer> tf_buffer_;
     std::shared_ptr<tf2_ros::TransformListener> tf_listener_;

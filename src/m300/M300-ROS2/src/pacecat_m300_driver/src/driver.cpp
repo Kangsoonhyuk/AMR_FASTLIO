@@ -42,6 +42,7 @@ typedef struct
   std::string topic_imu;
   bool output_imu;
   std::string adapter;
+  rclcpp::Clock::SharedPtr clock;
 } PubTopic;
 
 void PointCloudCallback(uint32_t handle, const uint8_t dev_type, const LidarPacketData *data, void *client_data)
@@ -114,9 +115,7 @@ void PointCloudCallback(uint32_t handle, const uint8_t dev_type, const LidarPack
         double offset_time = p_point_data[i].offset_time;
         memcpy(&cloud.data[0] + i * 26 + 18, &offset_time, 8);
       }
-      cloud.header.stamp.sec = data->timestamp / 1000000000;
-      cloud.header.stamp.nanosec = data->timestamp % 1000000000;
-
+      cloud.header.stamp = argdata->clock->now();
       argdata->pub_pointcloud->publish(cloud);
     }
     if (argdata->output_custommsg)
@@ -126,9 +125,9 @@ void PointCloudCallback(uint32_t handle, const uint8_t dev_type, const LidarPack
       msg.point_num = N;
       msg.lidar_id = 0;
       msg.header.frame_id = argdata->frame_id;
-      msg.timebase = data->timestamp;
-      msg.header.stamp.sec = data->timestamp / 1000000000;
-      msg.header.stamp.nanosec = data->timestamp % 1000000000;
+      auto now = argdata->clock->now();
+      msg.header.stamp = now;
+      msg.timebase = now.nanoseconds();
 
       msg.rsvd = {0, 0, 0};
       for (size_t i = 0; i < N; i++)
@@ -170,11 +169,8 @@ void ImuDataCallback(uint32_t handle, const uint8_t dev_type, const LidarPacketD
       imu.linear_acceleration.y = p_imu_data->linear_acceleration_y;
       imu.linear_acceleration.z = p_imu_data->linear_acceleration_z;
 
-      uint64_t nanosec = data->timestamp;
       imu.header.frame_id = argdata->frame_id;
-
-      imu.header.stamp.sec = nanosec / 1000000000;
-      imu.header.stamp.nanosec = nanosec % 1000000000;
+      imu.header.stamp = argdata->clock->now();
       argdata->pub_imu->publish(imu);
     }
   }
@@ -209,6 +205,7 @@ public:
     READ_PARAM(std::string, "topic_imu", pubtopic.topic_imu, "imu");
     READ_PARAM(bool, "output_imu", pubtopic.output_imu, true);
     READ_PARAM(std::string, "adapter", pubtopic.adapter, "eth0");
+    pubtopic.clock = this->get_clock();
 
     ArgData argdata;
     READ_PARAM(std::string, "lidar_ip", argdata.lidar_ip, "192.168.158.98");
