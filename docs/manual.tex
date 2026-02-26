@@ -63,15 +63,21 @@
   literate={─}{-}1 {→}{->}1,
 }
 
-% ── Diagram box ──
-\newtcolorbox{diagrambox}{
-  colback=diagrambg,
-  colframe=diagramborder,
-  fontupper=\ttfamily\small,
-  boxrule=0.5pt,
-  arc=3pt,
-  left=10pt, right=10pt, top=6pt, bottom=6pt,
-  breakable
+% ── Diagram style (lstlisting-based, handles _ and special chars) ──
+\lstdefinestyle{diagram}{
+  backgroundcolor=\color{diagrambg},
+  basicstyle=\ttfamily\small\color{black},
+  breaklines=true,
+  frame=single,
+  rulecolor=\color{diagramborder},
+  framesep=8pt,
+  xleftmargin=8pt,
+  xrightmargin=8pt,
+  aboveskip=10pt,
+  belowskip=10pt,
+  columns=fixed,
+  keepspaces=true,
+  showstringspaces=false,
 }
 
 % ── Info / Warning box ──
@@ -400,7 +406,7 @@ body 주변 장애물 & 자체 구조물 간섭 & \code{robot\_radius} 파라미
 % ── 3.1 ──
 \subsection{전체 데이터 흐름}
 
-\begin{diagrambox}
+\begin{lstlisting}[style=diagram]
 PaceCat M300                  LX Camera (ToF)
   /pointcloud, /imu             /lx_camera_node/LxCamera_Cloud
   (epoch timestamp)             |
@@ -433,16 +439,16 @@ PaceCat M300                  LX Camera (ToF)
                                                        v
                                                 robot_control
                                                (Serial -> Motor)
-\end{diagrambox}
+\end{lstlisting}
 
 % ── 3.2 ──
 \subsection{Nav2 cmd\_vel 파이프라인}
 
-\begin{diagrambox}
+\begin{lstlisting}[style=diagram]
 controller_server --+
                     +---> /cmd_vel_nav ---> velocity_smoother ---> /cmd_vel ---> robot_control
 behavior_server  --+
-\end{diagrambox}
+\end{lstlisting}
 
 \begin{itemize}
   \item controller\_server, behavior\_server 출력이 \code{/cmd\_vel\_nav}로 remapping
@@ -487,7 +493,7 @@ omorobot 하드웨어 & 0.6 m/s & 0.5 rad/s \\
 % ── 3.3 ──
 \subsection{TF Tree}
 
-\begin{diagrambox}
+\begin{lstlisting}[style=diagram]
 map --(static identity)--> camera_init --(FAST-LIO dynamic)--> body (IMU)
  |                                                               |
  +--(static identity)--> odom                                    +-- base_scan (Rz(-90deg))
@@ -497,7 +503,7 @@ map --(static identity)--> camera_init --(FAST-LIO dynamic)--> body (IMU)
                                                                        +-- base_footprint (-0.1005m z)
                                                                        +-- wheel_left_link
                                                                        +-- wheel_right_link
-\end{diagrambox}
+\end{lstlisting}
 
 \begin{center}
 \begin{longtable}{p{3.5cm}p{3cm}lp{5cm}}
@@ -525,20 +531,20 @@ base\_link → base\_footprint & URDF & static & (0, 0, -0.1005) \\
 \subsubsection{문제}
 PaceCat M300은 PTP 시간 동기화 미설정 시 센서 부팅 후 경과 시간(\textasciitilde4850초)을 타임스탬프로 사용합니다. ROS 2의 TF2는 Unix epoch 시간(\textasciitilde1.77 × 10\textsuperscript{9}초) 기반 버퍼를 사용하므로, 센서 시간으로 TF lookup 시 약 17억 초 차이로 변환을 찾을 수 없습니다.
 
-\begin{diagrambox}
+\begin{lstlisting}[style=diagram]
 Sensor timestamp TF lookup:
   TF buffer:   camera_init -> body @ t=1772116800s (epoch)
   Nav2 request: "find transform at t=4850s"
   -> No such time in buffer -> TF lookup FAIL
-\end{diagrambox}
+\end{lstlisting}
 
 \subsubsection{해결}
 PaceCat 드라이버에서 \code{data->timestamp} 대신 \code{rclcpp::Clock::now()} (epoch)를 사용합니다. IMU, PointCloud, CustomMsg 세 출력 모두 epoch으로 전환합니다.
 
-\begin{diagrambox}
+\begin{lstlisting}[style=diagram]
 Before: sensor -> data->timestamp(4850s) -> FAST-LIO -> TF(4850s)  -> Nav2 FAIL
 After:  sensor -> clock->now()(epoch)     -> FAST-LIO -> TF(epoch) -> Nav2 OK
-\end{diagrambox}
+\end{lstlisting}
 
 FAST-LIO 내부 IMU-LiDAR 동기화는 동일한 시간 도메인에서 동작하므로 영향 없습니다. 포인트별 \code{offset\_time}(스캔 내 상대 시간)은 하드웨어 값을 유지하므로 모션 보정 정밀도에도 영향 없습니다.
 
@@ -597,11 +603,11 @@ extrinsic\_T & [0,0,0] & LiDAR-IMU 동일 위치 (내장 IMU) \\
 \subsubsection{elevation\_mapping\_node.cpp --- Elevation Map}
 FAST-LIO 출력 \code{/cloud\_registered}를 받아 2.5D Elevation Map과 Costmap을 생성합니다.
 
-\begin{diagrambox}
+\begin{lstlisting}[style=diagram]
 /cloud_registered -> body filter -> z_histogram -> decay(1Hz)
     -> ground/obstacle classify -> footprint clear -> speckle filter
     -> gradient check(PCA) -> hole filling -> BFS costmap(inflation)
-\end{diagrambox}
+\end{lstlisting}
 
 \begin{itemize}
   \item \textbf{z\_histogram:} 5cm 단위 높이별 히트 카운트, min\_valid\_points 이하는 노이즈로 무시
@@ -678,7 +684,7 @@ odom→base\_footprint TF & 비활성화 (FAST-LIO 사용) \\
 % ── 3.6 ──
 \subsection{Package Structure}
 
-\begin{diagrambox}
+\begin{lstlisting}[style=diagram]
 donkibot_ws/
 +-- omorobot/                              # Robot base packages
 |   +-- omorobot_bringup/                  #   Launch (motor + URDF TF)
@@ -706,7 +712,7 @@ donkibot_ws/
 |
 +-- bag/
     +-- start_sensors_only.sh
-\end{diagrambox}
+\end{lstlisting}
 
 % ── 3.7 ──
 \subsection{Topic 전체 목록}
@@ -772,10 +778,10 @@ donkibot_ws/
 
 LiDAR → Camera 변환 행렬:
 
-\begin{diagrambox}
+\begin{lstlisting}[style=diagram]
 R = [ 0  1  0]    t = [-0.0141]
     [ 0  0 -1]        [-0.1272]
     [-1  0  0]        [-0.0080]
-\end{diagrambox}
+\end{lstlisting}
 
 \end{document}
