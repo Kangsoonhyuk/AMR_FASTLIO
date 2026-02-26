@@ -1,5 +1,9 @@
 # DONKIBOT(AMR) Autonomous Driving Manual
 
+<p align="center">
+  <img src="docs/images/omorobot_DONKIBOT.png" width="400" alt="DONKIBOT AMR">
+</p>
+
 DONKEYBOTI 캐터필러 AMR의 자율주행 시스템 매뉴얼입니다.
 PaceCat 단선 LiDAR + ToF 카메라 합성 포인트클라우드 기반 FAST-LIO2 SLAM과 Nav2 자율주행을 수행합니다.
 
@@ -157,9 +161,24 @@ sudo usermod -aG dialout $USER
 
 # Part 2. 실행 방법
 
-Qualcomm 보드 전원을 켠 후 자율주행까지의 실행 절차입니다.
+## 2.1 하드웨어 연결
 
-## 2.1 전체 Launch 순서
+Qualcomm 보드 전원을 켠 후 아래 순서로 장치를 연결합니다.
+
+1. **센서 연결:** PaceCat LiDAR와 LX Camera의 LAN 케이블을 Switching Hub에 연결하고, Hub를 Qualcomm 보드의 Ethernet 포트에 연결
+2. **모터 연결:** 모터 시리얼 케이블을 USB-to-C 허브를 통해 Qualcomm 보드에 연결
+
+> **모터 동작 확인 (권장):** 센서 런치 전에 모터가 정상 작동하는지 먼저 확인하는 것을 추천합니다.
+> ```bash
+> # 터미널 1: 모터 + URDF TF
+> ros2 launch omorobot_bringup bringup_launch.py
+>
+> # 터미널 2: 키보드 원격 조작
+> ros2 run omorobot_teleop teleop_keyboard
+> ```
+> 키보드로 전진/후진/회전이 정상 동작하면 Ctrl+C로 종료 후 다음 단계로 진행합니다.
+
+## 2.2 전체 Launch 순서
 
 각 터미널에서 하나씩 순서대로 실행합니다.
 
@@ -190,14 +209,14 @@ ros2 launch fast_lio nav2.launch.py
 
 > **FAST-LIO 시작 직후:** IMU 초기화를 위해 1~2초간 정지 상태 유지 필요
 
-## 2.2 RViz에서 Goal Pose 설정
+## 2.3 RViz에서 Goal Pose 설정
 
 1. 별도 PC에서 RViz2 실행 (같은 ROS_DOMAIN_ID 필요)
 2. `2D Goal Pose` 버튼 클릭
 3. 맵 위에서 목표 지점과 방향을 드래그하여 설정
 4. Nav2가 자동으로 경로 계획 → 로봇 이동 시작
 
-## 2.3 수동 조작 (cmd_vel 직접 발행)
+## 2.4 수동 조작 (cmd_vel 직접 발행)
 
 ```bash
 # 직진 (0.1 m/s)
@@ -210,7 +229,7 @@ ros2 topic pub /cmd_vel geometry_msgs/msg/Twist "{linear: {x: 0.0}, angular: {z:
 ros2 topic pub /cmd_vel geometry_msgs/msg/Twist "{linear: {x: 0.0}, angular: {z: 0.0}}" -1
 ```
 
-## 2.4 상태 확인 명령어
+## 2.5 상태 확인 명령어
 
 ```bash
 # TF tree 확인
@@ -229,14 +248,14 @@ ros2 topic echo /cmd_vel
 ros2 topic echo /pointcloud --field header.stamp
 ```
 
-## 2.5 문제 해결
+## 2.6 문제 해결
 
 | 증상 | 원인 | 해결 |
 |------|------|------|
 | LiDAR 연결 안 됨 | end0에 IP 미설정 | `sudo ip addr add 192.168.1.5/24 dev end0` |
 | 모터 연결 안 됨 | 시리얼 권한 | `sudo usermod -aG dialout $USER` + 재로그인 |
 | FAST-LIO 시작 후 정지 | IMU 미초기화 | 1~2초 정지 후 천천히 이동 |
-| Nav2 Goal 설정해도 안 움직임 | TF 또는 타임스탬프 | 2.4절 확인 명령어로 디버깅 |
+| Nav2 Goal 설정해도 안 움직임 | TF 또는 타임스탬프 | 2.5절 확인 명령어로 디버깅 |
 | costmap 업데이트 안 됨 | 포인트클라우드 타임스탬프 불일치 | `/pointcloud`의 stamp가 epoch인지 확인 |
 | Elevation Map에 body 주변 장애물 | 자체 구조물 간섭 | `robot_radius` 파라미터 증가 |
 

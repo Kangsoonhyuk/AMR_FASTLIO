@@ -3,7 +3,8 @@ import os
 from ament_index_python.packages import get_package_share_directory
 
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument
+from launch.actions import DeclareLaunchArgument, RegisterEventHandler, ExecuteProcess
+from launch.event_handlers import OnShutdown
 from launch.substitutions import LaunchConfiguration
 
 from launch_ros.actions import Node
@@ -99,6 +100,21 @@ def generate_launch_description():
         }],
     )
 
+    # On shutdown (Ctrl+C): publish zero velocity to stop the robot
+    stop_robot_on_shutdown = RegisterEventHandler(
+        OnShutdown(
+            on_shutdown=[
+                ExecuteProcess(
+                    cmd=[
+                        'ros2', 'topic', 'pub', '--once',
+                        '/cmd_vel', 'geometry_msgs/msg/Twist',
+                        '{linear: {x: 0.0, y: 0.0, z: 0.0}, angular: {x: 0.0, y: 0.0, z: 0.0}}',
+                    ],
+                ),
+            ]
+        )
+    )
+
     ld = LaunchDescription()
     ld.add_action(declare_use_sim_time)
     ld.add_action(declare_params_file)
@@ -110,5 +126,6 @@ def generate_launch_description():
     ld.add_action(bt_navigator)
     ld.add_action(velocity_smoother)
     ld.add_action(lifecycle_manager)
+    ld.add_action(stop_robot_on_shutdown)
 
     return ld

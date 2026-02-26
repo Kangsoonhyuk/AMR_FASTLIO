@@ -13,3 +13,9 @@ pcd/
 # Python cache
 __pycache__/
 *.pyc
+
+# LaTeX intermediate files
+*.aux
+*.log
+*.out
+*.toc
