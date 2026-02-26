@@ -87,17 +87,37 @@ sudo apt install -y \
 sudo apt install -y python3-serial
 ```
 
-## 1.3 LX Camera SDK 설치
+## 1.3 센서 드라이버 설치
 
-LX Camera 드라이버는 `/opt/Lanxin-MRDVS/`에 SDK가 설치되어 있어야 합니다.
+본 프로젝트의 센서 드라이버는 아래 원본 리포지토리를 기반으로 수정하여 사용합니다.
+
+- **PaceCat LiDAR:** https://github.com/BlueSeaLidar/m300
+- **LX Camera:** https://github.com/Lanxin-MRDVS/CameraSDK
+
+### PaceCat M300 LiDAR 드라이버
+
+워크스페이스의 `src/m300/` 에 이미 포함되어 있습니다. 별도 설치가 필요한 의존성:
 
 ```bash
-# 제조사 제공 SDK 설치
+# PaceCat 드라이버 빌드 의존성 (1.2에서 이미 설치된 항목 제외)
+sudo apt install -y ros-jazzy-pcl-ros ros-jazzy-pcl-conversions
+```
+
+> 원본 리포지토리와의 차이: 타임스탬프를 `data->timestamp` 대신 `clock->now()` (epoch)로 변경하여 Nav2 TF 호환성 확보 (3.4절 참조)
+
+### LX Camera SDK 설치
+
+LX Camera 드라이버는 `/opt/Lanxin-MRDVS/`에 SDK가 설치되어 있어야 빌드됩니다.
+
+```bash
+# 원본 리포지토리에서 SDK .deb 파일 다운로드 후 설치
 sudo dpkg -i Lanxin-MRDVS_*.deb
 
 # 설치 확인
 ls /opt/Lanxin-MRDVS/include /opt/Lanxin-MRDVS/lib
 ```
+
+> LX Camera가 없는 환경에서는 이 단계를 건너뛰고, `pacecat.yaml`에서 `lid_topic`을 `/pointcloud`로 변경하면 LiDAR만으로 동작합니다.
 
 ## 1.4 네트워크 설정
 
