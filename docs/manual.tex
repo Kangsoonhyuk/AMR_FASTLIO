@@ -128,9 +128,9 @@ ROS 2 Jazzy \,·\, Qualcomm Dragonwing IQ-9075\par}
 \toprule
 \textbf{항목} & \textbf{사양} \\
 \midrule
-Board & Qualcomm Dragonwing IQ-9075 (ARM) \\
-OS & Ubuntu 24.04 LTS \\
-ROS & ROS 2 Jazzy \\
+Board & Qualcomm Dragonwing IQ-9075 (ARM) \\\hline
+OS & Ubuntu 24.04 LTS \\\hline
+ROS & ROS 2 Jazzy \\\hline
 Robot & DONKEYBOTI Caterpillar AMR (1.432m × 0.85m) \\
 \bottomrule
 \end{tabular}
@@ -141,9 +141,9 @@ Robot & DONKEYBOTI Caterpillar AMR (1.432m × 0.85m) \\
 \toprule
 \textbf{장치} & \textbf{모델} & \textbf{연결} & \textbf{ROS Topic} \\
 \midrule
-LiDAR & PaceCat LDS-M300  & Eth 192.168.1.103:6543 & /pointcloud, /imu \\
-Camera & MRDVS S10 Ultra & Eth 192.168.30.82 & /lx\_camera\_node/* \\
-Motor & omorobot Serial & /dev/ttyUSB0 @ 115200 & /cmd\_vel, /odom \\
+LiDAR & PaceCat LDS-M300  & Eth 192.168.1.103:6543 & /pointcloud, /imu \\\hline
+Camera & MRDVS S10 Ultra & Eth 192.168.30.82 & /lx\_camera\_node/* \\\hline
+Motor & omorobot Serial & /dev/ttyUSB0 @ 115200 & /cmd\_vel, /odom \\\hline
 IMU & PaceCat 내장 & LiDAR와 동일 & /imu \\
 \bottomrule
 \end{tabular}
@@ -157,11 +157,11 @@ IMU & PaceCat 내장 & LiDAR와 동일 & /imu \\
 \newpage
 
 % ══════════════════════════════════════════════════════════════
-\section{Part 1. 초기 설정 가이드}
+\section{Part 1. Initial Setup Guide}
 완전히 초기화된 Qualcomm 보드에서 처음부터 세팅하는 과정입니다.
 
 % ── 1.1 ──
-\subsection{ROS 2 Jazzy 설치}
+\subsection{ROS 2 Jazzy Installation}
 \begin{lstlisting}
 # locale
 sudo apt update && sudo apt install -y locales
@@ -195,7 +195,7 @@ source ~/.bashrc
 \end{lstlisting}
 
 % ── 1.2 ──
-\subsection{시스템 의존성 설치}
+\subsection{System Dependencies Installation}
 \begin{lstlisting}
 # Build tools
 sudo apt install -y build-essential cmake git
@@ -261,7 +261,7 @@ LiDAR와 Camera가 같은 \code{end0} interface에 별도 서브넷으로 연결
 \toprule
 \textbf{장치} & \textbf{서브넷} & \textbf{Host IP} & \textbf{Device IP} \\
 \midrule
-PaceCat LiDAR & 192.168.1.x/24 & 192.168.1.5 & 192.168.1.103 \\
+PaceCat LiDAR & 192.168.1.x/24 & 192.168.1.5 & 192.168.1.103 \\\hline
 LX Camera & 192.168.30.x/24 & 192.168.30.100 & 192.168.30.82 \\
 \bottomrule
 \end{tabular}
@@ -308,7 +308,7 @@ sudo usermod -aG dialout $USER
 
 \newpage
 % ══════════════════════════════════════════════════════════════
-\section{Part 2. 실행 방법}
+\section{Part 2. How to Run}
 
 % ── 2.1 ──
 \subsection{Hardware link}
@@ -401,11 +401,11 @@ ros2 topic pub /cmd_vel geometry_msgs/msg/Twist \
 \textbf{증상} & \textbf{원인} & \textbf{해결} \\
 \midrule
 \endhead
-LiDAR 연결 안 됨 & end0에 IP 미설정 & \code{sudo ip addr add 192.168.1.5/24 dev end0} \\
-모터 연결 안 됨 & 시리얼 권한 & \code{sudo usermod -aG dialout \$USER} + 재로그인 \\
-FAST-LIO 시작 후 정지 & IMU 미초기화 & 1--2초 정지 후 천천히 이동 \\
-Nav2 Goal 안 움직임 & TF 또는 타임스탬프 & \code{ros2 topic echo}로 TF/타임스탬프 확인 \\
-costmap 업데이트 안 됨 & 타임스탬프 불일치 & /pointcloud stamp가 epoch인지 확인 \\
+LiDAR 연결 안 됨 & end0에 IP 미설정 & \code{sudo ip addr add 192.168.1.5/24 dev end0} \\\hline
+모터 연결 안 됨 & 시리얼 권한 & \code{sudo usermod -aG dialout \$USER} + 재로그인 \\\hline
+FAST-LIO 시작 후 정지 & IMU 미초기화 & 1--2초 정지 후 천천히 이동 \\\hline
+Nav2 Goal 안 움직임 & TF 또는 타임스탬프 & \code{ros2 topic echo}로 TF/타임스탬프 확인 \\\hline
+costmap 업데이트 안 됨 & 타임스탬프 불일치 & /pointcloud stamp가 epoch인지 확인 \\\hline
 body 주변 장애물 & 자체 구조물 간섭 & \code{robot\_radius} 파라미터 증가 \\
 \bottomrule
 \end{longtable}
@@ -413,7 +413,7 @@ body 주변 장애물 & 자체 구조물 간섭 & \code{robot\_radius} 파라미
 
 \newpage
 % ══════════════════════════════════════════════════════════════
-\section{Part 3. 시스템 아키텍처 및 코드 상세}
+\section{Part 3. System Architecture \& Code Details}
 
 % ── 3.1 ──
 \subsection{Overall Data Flow}
@@ -469,15 +469,15 @@ behavior_server  --+
   \item \textbf{Ctrl+C 시 zero velocity 자동 발행} (OnShutdown 핸들러)
 \end{itemize}
 
-\subsubsection{속도 제한}
+\subsubsection{Velocity Limits}
 
 \begin{center}
 \begin{tabular}{|l|l|l|}
 \toprule
 \textbf{단계} & \textbf{linear.x 최대} & \textbf{angular.z 최대} \\
 \midrule
-DWB 컨트롤러 & 0.4 m/s & 0.4 rad/s \\
-velocity\_smoother & 0.5 m/s & 0.5 rad/s \\
+DWB 컨트롤러 & 0.4 m/s & 0.4 rad/s \\\hline
+velocity\_smoother & 0.5 m/s & 0.5 rad/s \\\hline
 omorobot 하드웨어 & 0.6 m/s & 0.5 rad/s \\
 \bottomrule
 \end{tabular}
@@ -517,16 +517,16 @@ map --(static identity)--> camera_init --(FAST-LIO dynamic)--> body (IMU)
 \end{lstlisting}
 
 \begin{center}
-\begin{longtable}{|p{3.5cm}|p{3cm}|l|p{5cm}|}
+\begin{longtable}{|p{4cm}|p{4cm}|p{2cm}|p{5cm}|}
 \toprule
 \textbf{TF} & \textbf{발행자} & \textbf{타입} & \textbf{설명} \\
 \midrule
 \endhead
-map → camera\_init & map\_odom\_bridge & static & Identity. FAST-LIO 원점 = map 원점 \\
-map → odom & map\_odom\_bridge & static & Identity. Nav2 local\_costmap용 \\
-camera\_init → body & FAST-LIO & dynamic & SLAM 결과 (로봇 자세, \textasciitilde10Hz) \\
-body → base\_scan & URDF & static & Rz(-90deg). LiDAR 프레임 \\
-body → base\_link & URDF & static & Rz(-90deg) + (0, 0.335, -0.5295) \\
+map → camera\_init & map\_odom\_bridge & static & Identity. FAST-LIO 원점 = map 원점 \\\hline
+map → odom & map\_odom\_bridge & static & Identity. Nav2 local\_costmap용 \\\hline
+camera\_init → body & FAST-LIO & dynamic & SLAM 결과 (로봇 자세, \textasciitilde10Hz) \\\hline
+body → base\_scan & URDF & static & Rz(-90deg). LiDAR 프레임 \\\hline
+body → base\_link & URDF & static & Rz(-90deg) + (0, 0.335, -0.5295) \\\hline
 base\_link → base\_footprint & URDF & static & (0, 0, -0.1005) \\
 \bottomrule
 \end{longtable}
@@ -539,7 +539,7 @@ base\_link → base\_footprint & URDF & static & (0, 0, -0.1005) \\
 % ── 3.4 ──
 \subsection{Timestamp Strategy}
 
-\subsubsection{문제}
+\subsubsection{Problem}
 PaceCat M300은 센서 부팅 후 경과 시간(\textasciitilde4850초)을 timestamp로 사용합니다. ROS2의 TF2는 Unix epoch 시간(\textasciitilde1.77 × 10\textsuperscript{9}초) 기반 버퍼를 사용하므로, 센서 시간으로 TF lookup 시 약 17억 초 차이로 변환을 찾을 수 없습니다.
 
 \begin{lstlisting}[style=diagram]
@@ -549,7 +549,7 @@ Sensor timestamp TF lookup:
   -> No such time in buffer -> TF lookup FAIL
 \end{lstlisting}
 
-\subsubsection{해결}
+\subsubsection{Solution}
 PaceCat 드라이버에서 \code{data->timestamp} 대신 \code{rclcpp::Clock::now()} (epoch)를 사용합니다. IMU, PointCloud, CustomMsg 세 출력 모두 epoch으로 전환합니다.
 
 \begin{lstlisting}[style=diagram]
@@ -562,7 +562,7 @@ FAST-LIO 내부 IMU-LiDAR 동기화는 동일한 시간 도메인에서 동작�
 % ── 3.5 ──
 \subsection{Major Code Details}
 
-\subsubsection{cloud\_merge\_node.cpp --- 포인트클라우드 합성}
+\subsubsection{cloud\_merge\_node.cpp --- Pointcloud Fusion}
 PaceCat LiDAR와 LX Camera(ToF)의 포인트클라우드를 \code{/merged\_cloud}로 합칩니다.
 PaceCat M300은 -10도 까지만 스캔 하기 때문에 바닥면을 파악할 수 없습니다. LX Camera의 3D ToF 포인트를 합성하면 바닥 정보가 보강되어 SLAM 품질이 향상됩니다.
 \begin{enumerate}
@@ -578,8 +578,8 @@ PaceCat M300은 -10도 까지만 스캔 하기 때문에 바닥면을 파악할 
 \toprule
 \textbf{파라미터} & \textbf{기본값} & \textbf{설명} \\
 \midrule
-output\_frame & base\_scan & 출력 좌표 프레임 \\
-lx\_voxel\_size & 0.03 & LX Camera 다운샘플링 (m) \\
+output\_frame & base\_scan & 출력 좌표 프레임 \\\hline
+lx\_voxel\_size & 0.03 & LX Camera 다운샘플링 (m) \\\hline
 z\_max\_from\_footprint & 2.0 & 최대 높이 필터 (m) \\
 \bottomrule
 \end{tabular}
@@ -598,13 +598,13 @@ z\_max\_from\_footprint & 2.0 & 최대 높이 필터 (m) \\
 \toprule
 \textbf{설정 (pacecat.yaml)} & \textbf{값} & \textbf{설명} \\
 \midrule
-lid\_topic & /merged\_cloud & 입력 포인트클라우드 \\
-imu\_topic & /imu & IMU 입력 \\
-lidar\_type & 1 & PACECAT (PointXYZI) \\
-scan\_rate & 10 & 10Hz \\
-filter\_size\_surf & 0.5 & 서피스 필터 (m) \\
-det\_range & 50.0 & 최대 감지 거리 (m) \\
-extrinsic\_R & [0,1,0,-1,0,0,0,0,1] & base\_scan → body (Rz(-90deg)) \\
+lid\_topic & /merged\_cloud & 입력 포인트클라우드 \\\hline
+imu\_topic & /imu & IMU 입력 \\\hline
+lidar\_type & 1 & PACECAT (PointXYZI) \\\hline
+scan\_rate & 10 & 10Hz \\\hline
+filter\_size\_surf & 0.5 & 서피스 필터 (m) \\\hline
+det\_range & 50.0 & 최대 감지 거리 (m) \\\hline
+extrinsic\_R & [0,1,0,-1,0,0,0,0,1] & base\_scan → body (Rz(-90deg)) \\\hline
 extrinsic\_T & [0,0,0] & LiDAR-IMU 동일 위치 (내장 IMU) \\
 \bottomrule
 \end{tabular}
@@ -630,11 +630,11 @@ FAST-LIO 출력 \code{/cloud\_registered}를 받아 2.5D Elevation Map과 Costma
 \toprule
 \textbf{파라미터} & \textbf{기본값} & \textbf{설명} \\
 \midrule
-grid\_resolution & 0.2 & 셀 크기 (m) \\
-obstacle\_height\_thresh & 0.2 & 장애물 높이 (m) \\
-max\_slope\_degree & 45.0 & 최대 경사도 \\
-ceiling\_cutoff & 2.0 & 천장 필터 높이 (m) \\
-robot\_radius & 0.4 & 필터링/클리어 반경 (m) \\
+grid\_resolution & 0.2 & 셀 크기 (m) \\\hline
+obstacle\_height\_thresh & 0.2 & 장애물 높이 (m) \\\hline
+max\_slope\_degree & 45.0 & 최대 경사도 \\\hline
+ceiling\_cutoff & 2.0 & 천장 필터 높이 (m) \\\hline
+robot\_radius & 0.4 & 필터링/클리어 반경 (m) \\\hline
 inflation\_radius & 1.0 & 장애물 inflation (m) \\
 \bottomrule
 \end{tabular}
@@ -645,8 +645,8 @@ inflation\_radius & 1.0 & 장애물 inflation (m) \\
 \toprule
 \textbf{출력 토픽} & \textbf{주기} & \textbf{설명} \\
 \midrule
-/map & 10Hz & Local Elevation Map \\
-/costmap & 10Hz & Inflation Costmap \\
+/map & 10Hz & Local Elevation Map \\\hline
+/costmap & 10Hz & Inflation Costmap \\\hline
 /total\_map & 0.2Hz & 전체 탐사 이력 맵 \\
 \bottomrule
 \end{tabular}
@@ -659,7 +659,7 @@ inflation\_radius & 1.0 & 장애물 inflation (m) \\
   \item mapping.launch.py에서 자동 실행
 \end{itemize}
 
-\subsubsection{PaceCat M300 드라이버 (driver.cpp)}
+\subsubsection{PaceCat M300 Driver (driver.cpp)}
 타임스탬프: \code{clock->now()} (epoch). PTP 미설정 환경에서 Nav2 TF 호환성 확보.
 
 \begin{center}
@@ -667,25 +667,25 @@ inflation\_radius & 1.0 & 장애물 inflation (m) \\
 \toprule
 \textbf{발행 토픽} & \textbf{타입} & \textbf{설명} \\
 \midrule
-/pointcloud & PointCloud2 & x, y, z, intensity, tag, line, timestamp \\
-/imu & sensor\_msgs/Imu & 내장 IMU \\
+/pointcloud & PointCloud2 & x, y, z, intensity, tag, line, timestamp \\\hline
+/imu & sensor\_msgs/Imu & 내장 IMU \\\hline
 /custommsg & CustomMsg & PaceCat 전용 포맷 \\
 \bottomrule
 \end{tabular}
 \end{center}
 
-\subsubsection{robot\_control.py --- 모터 제어}
+\subsubsection{robot\_control.py --- Motor Control}
 
 \begin{center}
 \begin{tabular}{|l|p{8cm}|}
 \toprule
 \textbf{항목} & \textbf{값} \\
 \midrule
-구독 & /cmd\_vel (geometry\_msgs/Twist) \\
-발행 & /odom, /joint\_states \\
-바퀴 간격 & 0.555m \\
-최대 선속도 & 0.6 m/s \\
-최대 각속도 & 0.5 rad/s \\
+구독 & /cmd\_vel (geometry\_msgs/Twist) \\\hline
+발행 & /odom, /joint\_states \\\hline
+바퀴 간격 & 0.555m \\\hline
+최대 선속도 & 0.6 m/s \\\hline
+최대 각속도 & 0.5 rad/s \\\hline
 odom→base\_footprint TF & 비활성화 (FAST-LIO 사용) \\
 \bottomrule
 \end{tabular}
@@ -727,29 +727,29 @@ donkibot_ws/
 % ── 3.7 ──
 \subsection{Topic List}
 
-\subsubsection{센서}
+\subsubsection{Sensors}
 \begin{center}
 \begin{tabular}{|l|l|p{6cm}|}
 \toprule
 \textbf{토픽} & \textbf{소스} & \textbf{설명} \\
 \midrule
-/pointcloud & PaceCat & LiDAR (base\_scan, epoch) \\
-/imu & PaceCat & 내장 IMU (epoch) \\
+/pointcloud & PaceCat & LiDAR (base\_scan, epoch) \\\hline
+/imu & PaceCat & 내장 IMU (epoch) \\\hline
 /lx\_camera\_node/LxCamera\_Cloud & LX Camera & ToF 포인트클라우드 \\
 \bottomrule
 \end{tabular}
 \end{center}
 
-\subsubsection{SLAM 처리}
+\subsubsection{SLAM Processing}
 \begin{center}
 \begin{tabular}{|l|l|p{6cm}|}
 \toprule
 \textbf{토픽} & \textbf{소스} & \textbf{설명} \\
 \midrule
-/merged\_cloud & cloud\_merge\_node & 합성 포인트클라우드 \\
-/cloud\_registered & FAST-LIO & camera\_init frame \\
-/cloud\_registered\_body & FAST-LIO & body frame \\
-/Odometry & FAST-LIO & 자세 추정 \\
+/merged\_cloud & cloud\_merge\_node & 합성 포인트클라우드 \\\hline
+/cloud\_registered & FAST-LIO & camera\_init frame \\\hline
+/cloud\_registered\_body & FAST-LIO & body frame \\\hline
+/Odometry & FAST-LIO & 자세 추정 \\\hline
 /path & FAST-LIO & 이동 궤적 \\
 \bottomrule
 \end{tabular}
@@ -761,9 +761,9 @@ donkibot_ws/
 \toprule
 \textbf{토픽} & \textbf{주기} & \textbf{설명} \\
 \midrule
-/map & 10Hz & Local Elevation Map \\
-/costmap & 10Hz & Inflation Costmap \\
-/total\_map & 0.2Hz & Global Occupancy Grid Map \\
+/map & 10Hz & Local Elevation Map \\\hline
+/costmap & 10Hz & Inflation Costmap \\\hline
+/total\_map & 0.2Hz & Global Occupancy Grid Map \\\hline
 /elevation\_points & 10Hz & 시각화 포인트클라우드 \\
 \bottomrule
 \end{tabular}
@@ -775,9 +775,9 @@ donkibot_ws/
 \toprule
 \textbf{토픽} & \textbf{설명} \\
 \midrule
-/cmd\_vel\_nav & controller/behavior 출력 \\
-/cmd\_vel & velocity\_smoother → 모터 \\
-/local\_costmap/costmap\_raw & 5m × 5m rolling window \\
+/cmd\_vel\_nav & controller/behavior 출력 \\\hline
+/cmd\_vel & velocity\_smoother → 모터 \\\hline
+/local\_costmap/costmap\_raw & 5m × 5m rolling window \\\hline
 /global\_costmap/costmap\_raw & elevation /map 기반 \\
 \bottomrule
 \end{tabular}
