@@ -17,6 +17,7 @@
 \usepackage{listings}
 \usepackage{fancyhdr}
 \usepackage{tcolorbox}
+\tcbuselibrary{breakable}
 \usepackage{hyperref}
 \usepackage{graphicx}
 
@@ -123,7 +124,7 @@ ROS 2 Jazzy \,·\, Qualcomm Dragonwing IQ-9075\par}
 \includegraphics[width=0.45\textwidth]{images/omorobot_DONKIBOT.png}
 \vspace{24pt}
 
-\begin{tabular}{ll}
+\begin{tabular}{|l|l|}
 \toprule
 \textbf{항목} & \textbf{사양} \\
 \midrule
@@ -136,7 +137,7 @@ Robot & DONKEYBOTI Caterpillar AMR (1.432m × 0.85m) \\
 
 \vspace{24pt}
 
-\begin{tabular}{llll}
+\begin{tabular}{|l|l|l|l|}
 \toprule
 \textbf{장치} & \textbf{모델} & \textbf{연결} & \textbf{ROS Topic} \\
 \midrule
@@ -256,7 +257,7 @@ ls /opt/Lanxin-MRDVS/include /opt/Lanxin-MRDVS/lib
 LiDAR와 Camera가 같은 \code{end0} interface에 별도 서브넷으로 연결됩니다.
 
 \begin{center}
-\begin{tabular}{llll}
+\begin{tabular}{|l|l|l|l|}
 \toprule
 \textbf{장치} & \textbf{서브넷} & \textbf{Host IP} & \textbf{Device IP} \\
 \midrule
@@ -285,7 +286,7 @@ ping 192.168.30.82   # Camera
 \end{lstlisting}
 
 % ── 1.5 ──
-\subsection{Workspace clone & build}
+\subsection{Workspace clone \& build}
 \begin{lstlisting}
 cd ~
 git clone https://github.com/Kangsoonhyuk/FASTLIO_AMR.git donkibot_ws
@@ -367,8 +368,8 @@ ros2 launch fast_lio nav2.launch.py
 
 % ── 2.3 ──
 \subsection{Setting up a Goal Pose in RViz}
+ssh를 통해 qualcomm 보드에 접속한 경우:
 \begin{enumerate}
-* ssh를 통해 qualcomm 보드에 접속한 경우
   \item 별도 PC에서 RViz2 실행 (같은 ROS\_DOMAIN\_ID 필요)
   \item \code{2D Goal Pose} 버튼 클릭
   \item 맵 위에서 목표 지점과 방향을 드래그하여 설정
@@ -376,7 +377,7 @@ ros2 launch fast_lio nav2.launch.py
 \end{enumerate}
 
 % ── 2.4 ──
-\subsection{Manual Control (Direct cmd_vel Publishing)}
+\subsection{Manual Control (Direct cmd\_vel Publishing)}
 \begin{lstlisting}
 # Forward (0.1 m/s)
 ros2 topic pub /cmd_vel geometry_msgs/msg/Twist \
@@ -471,7 +472,7 @@ behavior_server  --+
 \subsubsection{속도 제한}
 
 \begin{center}
-\begin{tabular}{lll}
+\begin{tabular}{|l|l|l|}
 \toprule
 \textbf{단계} & \textbf{linear.x 최대} & \textbf{angular.z 최대} \\
 \midrule
@@ -573,7 +574,7 @@ PaceCat M300은 -10도 까지만 스캔 하기 때문에 바닥면을 파악할 
 \end{enumerate}
 
 \begin{center}
-\begin{tabular}{llp{6cm}}
+\begin{tabular}{|l|l|p{7cm}|}
 \toprule
 \textbf{파라미터} & \textbf{기본값} & \textbf{설명} \\
 \midrule
@@ -593,7 +594,7 @@ z\_max\_from\_footprint & 2.0 & 최대 높이 필터 (m) \\
 \end{enumerate}
 
 \begin{center}
-\begin{tabular}{llp{5cm}}
+\begin{tabular}{|l|l|p{7cm}|}
 \toprule
 \textbf{설정 (pacecat.yaml)} & \textbf{값} & \textbf{설명} \\
 \midrule
@@ -625,7 +626,7 @@ FAST-LIO 출력 \code{/cloud\_registered}를 받아 2.5D Elevation Map과 Costma
 \end{itemize}
 
 \begin{center}
-\begin{tabular}{llp{5cm}}
+\begin{tabular}{|l|l|p{7cm}|}
 \toprule
 \textbf{파라미터} & \textbf{기본값} & \textbf{설명} \\
 \midrule
@@ -640,7 +641,7 @@ inflation\_radius & 1.0 & 장애물 inflation (m) \\
 \end{center}
 
 \begin{center}
-\begin{tabular}{llp{5cm}}
+\begin{tabular}{|l|l|p{6cm}|}
 \toprule
 \textbf{출력 토픽} & \textbf{주기} & \textbf{설명} \\
 \midrule
@@ -662,7 +663,7 @@ inflation\_radius & 1.0 & 장애물 inflation (m) \\
 타임스탬프: \code{clock->now()} (epoch). PTP 미설정 환경에서 Nav2 TF 호환성 확보.
 
 \begin{center}
-\begin{tabular}{llp{5cm}}
+\begin{tabular}{|l|l|p{6cm}|}
 \toprule
 \textbf{발행 토픽} & \textbf{타입} & \textbf{설명} \\
 \midrule
@@ -676,7 +677,7 @@ inflation\_radius & 1.0 & 장애물 inflation (m) \\
 \subsubsection{robot\_control.py --- 모터 제어}
 
 \begin{center}
-\begin{tabular}{lp{7cm}}
+\begin{tabular}{|l|p{8cm}|}
 \toprule
 \textbf{항목} & \textbf{값} \\
 \midrule
@@ -728,7 +729,7 @@ donkibot_ws/
 
 \subsubsection{센서}
 \begin{center}
-\begin{tabular}{llp{5cm}}
+\begin{tabular}{|l|l|p{6cm}|}
 \toprule
 \textbf{토픽} & \textbf{소스} & \textbf{설명} \\
 \midrule
@@ -741,7 +742,7 @@ donkibot_ws/
 
 \subsubsection{SLAM 처리}
 \begin{center}
-\begin{tabular}{llp{5cm}}
+\begin{tabular}{|l|l|p{6cm}|}
 \toprule
 \textbf{토픽} & \textbf{소스} & \textbf{설명} \\
 \midrule
@@ -756,7 +757,7 @@ donkibot_ws/
 
 \subsubsection{Elevation Map}
 \begin{center}
-\begin{tabular}{llp{5cm}}
+\begin{tabular}{|l|l|p{6cm}|}
 \toprule
 \textbf{토픽} & \textbf{주기} & \textbf{설명} \\
 \midrule
@@ -770,7 +771,7 @@ donkibot_ws/
 
 \subsubsection{Nav2}
 \begin{center}
-\begin{tabular}{lp{7cm}}
+\begin{tabular}{|l|p{8cm}|}
 \toprule
 \textbf{토픽} & \textbf{설명} \\
 \midrule
