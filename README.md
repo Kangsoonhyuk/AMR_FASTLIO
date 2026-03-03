@@ -5,7 +5,7 @@
 </p>
 
 DONKEYBOTI 캐터필러 AMR의 자율주행 시스템 매뉴얼입니다.
-PaceCat 단선 LiDAR + ToF 카메라 합성 포인트클라우드 기반 FAST-LIO2 SLAM과 Nav2 자율주행을 수행합니다.
+PaceCat LiDAR + ToF 카메라 합성 포인트클라우드 기반 FAST-LIO2 SLAM과 Nav2 자율주행을 수행합니다.
 
 | 항목 | 사양 |
 |------|------|
@@ -16,7 +16,7 @@ PaceCat 단선 LiDAR + ToF 카메라 합성 포인트클라우드 기반 FAST-LI
 
 | 장치 | 모델 | 연결 | ROS Topic |
 |------|------|------|-----------|
-| LiDAR | PaceCat LDS-M300 (단선) | Ethernet `192.168.1.103:6543` | `/pointcloud`, `/imu` |
+| LiDAR | PaceCat LDS-M300 | Ethernet `192.168.1.103:6543` | `/pointcloud`, `/imu` |
 | Camera | MRDVS S10 Ultra (ToF + RGB) | Ethernet `192.168.30.82` | `/lx_camera_node/LxCamera_Cloud` |
 | Motor | omorobot Serial | `/dev/ttyUSB0` @ 115200 | `/cmd_vel`, `/odom` |
 | IMU | PaceCat 내장 (LiDAR 내부) | LiDAR와 동일 | `/imu` |
@@ -117,7 +117,7 @@ sudo dpkg -i Lanxin-MRDVS_*.deb
 ls /opt/Lanxin-MRDVS/include /opt/Lanxin-MRDVS/lib
 ```
 
-> LX Camera가 없는 환경에서는 이 단계를 건너뛰고, `pacecat.yaml`에서 `lid_topic`을 `/pointcloud`로 변경하면 LiDAR만으로 동작합니다.
+> LX Camera가 없는 환경에서는 이 단계를 건너뛰고, `pacecat.yaml`에서 `lidar_topic`을 `/pointcloud`로 변경하면 LiDAR만으로 동작합니다.
 
 ## 1.4 네트워크 설정
 
@@ -225,7 +225,7 @@ ros2 launch fast_lio fastlio_elevation.launch.py
 ros2 launch fast_lio nav2.launch.py
 ```
 
-> **LX Camera 없이 LiDAR만 사용:** 3, 4번을 건너뛰고 `pacecat.yaml`에서 `lid_topic`을 `/pointcloud`로 변경
+> **LX Camera 없이 LiDAR만 사용:** 3, 4번을 건너뛰고 `pacecat.yaml`에서 `lidar_topic`을 `/pointcloud`로 변경
 
 > **FAST-LIO 시작 직후:** IMU 초기화를 위해 1~2초간 정지 상태 유지 필요
 
@@ -249,33 +249,14 @@ ros2 topic pub /cmd_vel geometry_msgs/msg/Twist "{linear: {x: 0.0}, angular: {z:
 ros2 topic pub /cmd_vel geometry_msgs/msg/Twist "{linear: {x: 0.0}, angular: {z: 0.0}}" -1
 ```
 
-## 2.5 상태 확인 명령어
-
-```bash
-# TF tree 확인
-ros2 run tf2_tools view_frames
-
-# 토픽 리스트
-ros2 topic list
-
-# FAST-LIO odometry 확인
-ros2 topic echo /Odometry --field pose.pose.position
-
-# cmd_vel 확인
-ros2 topic echo /cmd_vel
-
-# 타임스탬프 확인 (epoch ~1.7x10^9 이어야 정상)
-ros2 topic echo /pointcloud --field header.stamp
-```
-
-## 2.6 문제 해결
+## 2.5 문제 해결
 
 | 증상 | 원인 | 해결 |
 |------|------|------|
 | LiDAR 연결 안 됨 | end0에 IP 미설정 | `sudo ip addr add 192.168.1.5/24 dev end0` |
 | 모터 연결 안 됨 | 시리얼 권한 | `sudo usermod -aG dialout $USER` + 재로그인 |
 | FAST-LIO 시작 후 정지 | IMU 미초기화 | 1~2초 정지 후 천천히 이동 |
-| Nav2 Goal 설정해도 안 움직임 | TF 또는 타임스탬프 | 2.5절 확인 명령어로 디버깅 |
+| Nav2 Goal 설정해도 안 움직임 | TF 또는 타임스탬프 | `ros2 topic echo`로 TF/타임스탬프 확인 |
 | costmap 업데이트 안 됨 | 포인트클라우드 타임스탬프 불일치 | `/pointcloud`의 stamp가 epoch인지 확인 |
 | Elevation Map에 body 주변 장애물 | 자체 구조물 간섭 | `robot_radius` 파라미터 증가 |
 
@@ -331,7 +312,6 @@ behavior_server  ──┘
 - controller_server, behavior_server의 출력이 `/cmd_vel_nav`로 remapping
 - velocity_smoother가 평활화 후 `/cmd_vel`로 발행
 - robot_control이 `/cmd_vel` (geometry_msgs/Twist) 구독하여 모터 구동
-- collision_monitor는 현재 비활성화 (TF 안정성 확보 후 재활성화 예정)
 - **Ctrl+C 시 zero velocity 자동 발행** (OnShutdown 핸들러)
 
 ### 속도 제한
@@ -381,7 +361,7 @@ map ──(static identity)──→ camera_init ──(FAST-LIO dynamic)──�
 | `body → base_link` | URDF | static | Rz(-90°) + (0, 0.335, -0.5295) |
 | `base_link → base_footprint` | URDF | static | (0, 0, -0.1005) |
 
-**odom → base_footprint TF는 비활성화.** FAST-LIO가 유일한 로컬라이제이션 소스이며, 캐터필러 로봇은 트랙 슬립으로 wheel odometry가 부정확합니다.
+**odom → base_footprint TF는 비활성화.** Caterpillar Robot은 Track Slip으로 wheel odometry가 부정확하기 때문에, FAST-LIO가 유일한 localization 소스이다.
 
 ## 3.4 타임스탬프 전략
 
@@ -412,7 +392,7 @@ FAST-LIO 내부 IMU-LiDAR 동기화는 동일한 시간 도메인에서 동작�
 
 ### cloud_merge_node.cpp — 포인트클라우드 합성
 
-PaceCat LiDAR(단선)와 LX Camera(ToF)의 포인트클라우드를 하나의 `/merged_cloud`로 합칩니다.
+PaceCat LiDAR와 LX Camera(ToF)의 포인트클라우드를 하나의 `/merged_cloud`로 합칩니다.
 
 **동작:**
 1. `/pointcloud` (PaceCat)와 `/lx_camera_node/LxCamera_Cloud` (LX Camera) 구독
@@ -421,7 +401,7 @@ PaceCat LiDAR(단선)와 LX Camera(ToF)의 포인트클라우드를 하나의 `/
 4. PaceCat 수신 시(~10Hz), LX Camera 포인트와 합쳐서 발행
 5. `z_max_from_footprint` 이상 높이의 포인트 필터링
 
-PaceCat M300은 단선 LiDAR라 수평 한 줄만 스캔합니다. LX Camera의 3D ToF 포인트를 합성하면 수직 방향 정보가 보강되어 SLAM 품질이 향상됩니다.
+PaceCat M300은 -10도 까지만 스캔하기 때문에 바닥면을 파악할 수 없습니다. LX Camera의 3D ToF 포인트를 합성하면 바닥 정보가 보강되어 SLAM 품질이 향상됩니다.
 
 | 파라미터 | 기본값 | 설명 |
 |---------|--------|------|
@@ -442,7 +422,6 @@ PaceCat M300은 단선 LiDAR라 수평 한 줄만 스캔합니다. LX Camera의 
 | `lid_topic` | `/merged_cloud` | 입력 포인트클라우드 |
 | `imu_topic` | `/imu` | IMU 입력 |
 | `lidar_type` | `1` | PACECAT (PointXYZI) |
-| `scan_line` | `1` | 단선 LiDAR |
 | `scan_rate` | `10` | 10Hz |
 | `filter_size_surf` | `0.5` | 서피스 필터 (m) |
 | `det_range` | `50.0` | 최대 감지 거리 (m) |
@@ -476,7 +455,7 @@ FAST-LIO 출력 `/cloud_registered`를 받아 2.5D Elevation Map과 Costmap을 �
 |----------|------|------|
 | `/map` | 10Hz | Local Elevation Map |
 | `/costmap` | 10Hz | Inflation Costmap |
-| `/total_map` | 0.2Hz | 전체 탐사 이력 맵 |
+| `/total_map` | 0.2Hz | Global Occupancy Grid Map |
 
 ### map_odom_bridge.cpp — Static TF Bridge
 
@@ -539,8 +518,7 @@ donkibot_ws/
 │           ├── elevation_mapping_node.cpp
 │           └── map_odom_bridge.cpp
 │
-└── bag/
-    └── start_sensors_only.sh
+└── bag/                                   # Bag files & Launch Commands
 ```
 
 ## 3.7 Topic 전체 목록
@@ -565,7 +543,7 @@ donkibot_ws/
 ```
 /map                                ← Local Elevation Map (10Hz)
 /costmap                            ← Inflation Costmap (10Hz)
-/total_map                          ← 전체 탐사 이력 맵 (0.2Hz)
+/total_map                          ← Global Occupancy Grid Map (0.2Hz)
 /elevation_points                   ← 시각화 포인트클라우드
 ```
 

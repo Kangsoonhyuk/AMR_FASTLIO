@@ -216,15 +216,15 @@ sudo apt install -y python3-serial
 \end{lstlisting}
 
 % ── 1.3 ──
-\subsection{센서 드라이버 설치}
-본 프로젝트의 센서 드라이버는 아래 원본 리포지토리를 기반으로 수정하여 사용합니다.
+\subsection{Sensor Driver installation}
+본 프로젝트의 센서 드라이버는 아래 원본 repository를 기반으로 수정하여 사용합니다.
 
 \begin{itemize}
   \item \textbf{PaceCat LiDAR:} \url{https://github.com/BlueSeaLidar/m300}
   \item \textbf{LX Camera:} \url{https://github.com/Lanxin-MRDVS/CameraSDK}
 \end{itemize}
 
-\subsubsection{PaceCat M300 LiDAR 드라이버}
+\subsubsection{PaceCat M300 LiDAR Driver}
 워크스페이스의 \code{src/m300/}에 이미 포함되어 있습니다. 별도 설치가 필요한 의존성:
 
 \begin{lstlisting}
@@ -234,10 +234,10 @@ sudo apt install -y ros-jazzy-pcl-ros ros-jazzy-pcl-conversions
 
 \begin{infobox}
 \textbf{원본과의 차이:} 타임스탬프를 \code{data->timestamp} 대신 \code{clock->now()} (epoch)로 변경하여 Nav2 TF 호환성 확보 (3.4절 참조)
-\end{infobox}
+\end{infobox} 
 
-\subsubsection{LX Camera SDK 설치}
-LX Camera 드라이버는 \code{/opt/Lanxin-MRDVS/}에 SDK가 설치되어 있어야 빌드됩니다.
+\subsubsection{LX Camera SDK installation}
+LX Camera 드라이버는 local에 SDK가 설치되어 있어야 빌드됩니다.
 
 \begin{lstlisting}
 # Download SDK .deb from original repo, then install
@@ -248,12 +248,12 @@ ls /opt/Lanxin-MRDVS/include /opt/Lanxin-MRDVS/lib
 \end{lstlisting}
 
 \begin{infobox}
-\textbf{LX Camera 없는 환경:} 이 단계를 건너뛰고, \code{pacecat.yaml}에서 \code{lid\_topic}을 \code{/pointcloud}로 변경하면 LiDAR만으로 동작합니다.
+\textbf{LX Camera 없는 환경:} 이 단계를 건너뛰고, \code{pacecat.yaml}에서 \code{lidar\_topic}을 \code{/pointcloud}로 변경하면 LiDAR만으로 동작합니다.
 \end{infobox}
 
 % ── 1.4 ──
-\subsection{네트워크 설정}
-LiDAR와 Camera가 같은 \code{end0} 인터페이스에 별도 서브넷으로 연결됩니다.
+\subsection{Network configuration}
+LiDAR와 Camera가 같은 \code{end0} interface에 별도 서브넷으로 연결됩니다.
 
 \begin{center}
 \begin{tabular}{llll}
@@ -285,7 +285,7 @@ ping 192.168.30.82   # Camera
 \end{lstlisting}
 
 % ── 1.5 ──
-\subsection{워크스페이스 클론 및 빌드}
+\subsection{Workspace clone & build}
 \begin{lstlisting}
 cd ~
 git clone https://github.com/Kangsoonhyuk/FASTLIO_AMR.git donkibot_ws
@@ -299,7 +299,7 @@ source ~/.bashrc
 \end{lstlisting}
 
 % ── 1.6 ──
-\subsection{시리얼 포트 권한}
+\subsection{Serial port permission}
 \begin{lstlisting}
 sudo usermod -aG dialout $USER
 # Relogin required
@@ -310,7 +310,7 @@ sudo usermod -aG dialout $USER
 \section{Part 2. 실행 방법}
 
 % ── 2.1 ──
-\subsection{하드웨어 연결}
+\subsection{Hardware link}
 Qualcomm 보드 전원을 켠 후 아래 순서로 장치를 연결합니다.
 
 \begin{enumerate}
@@ -331,7 +331,7 @@ ros2 run omorobot_teleop teleop_keyboard
 \end{infobox}
 
 % ── 2.2 ──
-\subsection{전체 Launch 순서}
+\subsection{Overall Launch Sequence}
 각 터미널에서 하나씩 순서대로 실행합니다.
 
 \begin{lstlisting}
@@ -366,8 +366,9 @@ ros2 launch fast_lio nav2.launch.py
 \end{warnbox}
 
 % ── 2.3 ──
-\subsection{RViz에서 Goal Pose 설정}
+\subsection{Setting up a Goal Pose in RViz}
 \begin{enumerate}
+* ssh를 통해 qualcomm 보드에 접속한 경우
   \item 별도 PC에서 RViz2 실행 (같은 ROS\_DOMAIN\_ID 필요)
   \item \code{2D Goal Pose} 버튼 클릭
   \item 맵 위에서 목표 지점과 방향을 드래그하여 설정
@@ -375,7 +376,7 @@ ros2 launch fast_lio nav2.launch.py
 \end{enumerate}
 
 % ── 2.4 ──
-\subsection{수동 조작 (cmd\_vel 직접 발행)}
+\subsection{Manual Control (Direct cmd_vel Publishing)}
 \begin{lstlisting}
 # Forward (0.1 m/s)
 ros2 topic pub /cmd_vel geometry_msgs/msg/Twist \
@@ -390,27 +391,11 @@ ros2 topic pub /cmd_vel geometry_msgs/msg/Twist \
   "{linear: {x: 0.0}, angular: {z: 0.0}}" -1
 \end{lstlisting}
 
-% ── 2.5 ──
-\subsection{상태 확인 명령어}
-\begin{lstlisting}
-# TF tree
-ros2 run tf2_tools view_frames
-
-# FAST-LIO odometry
-ros2 topic echo /Odometry --field pose.pose.position
-
-# cmd_vel
-ros2 topic echo /cmd_vel
-
-# Timestamp check (should be epoch ~1.7e9)
-ros2 topic echo /pointcloud --field header.stamp
-\end{lstlisting}
-
 % ── 2.6 ──
-\subsection{문제 해결}
+\subsection{Solution}
 
 \begin{center}
-\begin{longtable}{p{4cm}p{3.5cm}p{6cm}}
+\begin{longtable}{|p{4cm}|p{3.5cm}|p{6cm}|}
 \toprule
 \textbf{증상} & \textbf{원인} & \textbf{해결} \\
 \midrule
@@ -418,7 +403,7 @@ ros2 topic echo /pointcloud --field header.stamp
 LiDAR 연결 안 됨 & end0에 IP 미설정 & \code{sudo ip addr add 192.168.1.5/24 dev end0} \\
 모터 연결 안 됨 & 시리얼 권한 & \code{sudo usermod -aG dialout \$USER} + 재로그인 \\
 FAST-LIO 시작 후 정지 & IMU 미초기화 & 1--2초 정지 후 천천히 이동 \\
-Nav2 Goal 안 움직임 & TF 또는 타임스탬프 & 2.5절 확인 명령어로 디버깅 \\
+Nav2 Goal 안 움직임 & TF 또는 타임스탬프 & \code{ros2 topic echo}로 TF/타임스탬프 확인 \\
 costmap 업데이트 안 됨 & 타임스탬프 불일치 & /pointcloud stamp가 epoch인지 확인 \\
 body 주변 장애물 & 자체 구조물 간섭 & \code{robot\_radius} 파라미터 증가 \\
 \bottomrule
@@ -430,7 +415,7 @@ body 주변 장애물 & 자체 구조물 간섭 & \code{robot\_radius} 파라미
 \section{Part 3. 시스템 아키텍처 및 코드 상세}
 
 % ── 3.1 ──
-\subsection{전체 데이터 흐름}
+\subsection{Overall Data Flow}
 
 \begin{lstlisting}[style=diagram]
 PaceCat M300                  LX Camera (ToF)
@@ -468,7 +453,7 @@ PaceCat M300                  LX Camera (ToF)
 \end{lstlisting}
 
 % ── 3.2 ──
-\subsection{Nav2 cmd\_vel 파이프라인}
+\subsection{Nav2 cmd\_vel pipeline}
 
 \begin{lstlisting}[style=diagram]
 controller_server --+
@@ -480,7 +465,6 @@ behavior_server  --+
   \item controller\_server, behavior\_server 출력이 \code{/cmd\_vel\_nav}로 remapping
   \item velocity\_smoother가 평활화 후 \code{/cmd\_vel}로 발행
   \item robot\_control이 \code{/cmd\_vel} (geometry\_msgs/Twist) 구독하여 모터 구동
-  \item collision\_monitor는 현재 비활성화 (TF 안정성 확보 후 재활성화 예정)
   \item \textbf{Ctrl+C 시 zero velocity 자동 발행} (OnShutdown 핸들러)
 \end{itemize}
 
@@ -532,7 +516,7 @@ map --(static identity)--> camera_init --(FAST-LIO dynamic)--> body (IMU)
 \end{lstlisting}
 
 \begin{center}
-\begin{longtable}{p{3.5cm}p{3cm}lp{5cm}}
+\begin{longtable}{|p{3.5cm}|p{3cm}|l|p{5cm}|}
 \toprule
 \textbf{TF} & \textbf{발행자} & \textbf{타입} & \textbf{설명} \\
 \midrule
@@ -548,14 +532,14 @@ base\_link → base\_footprint & URDF & static & (0, 0, -0.1005) \\
 \end{center}
 
 \begin{infobox}
-\textbf{odom → base\_footprint TF는 비활성화.} FAST-LIO가 유일한 로컬라이제이션 소스이며, 캐터필러 로봇은 트랙 슬립으로 wheel odometry가 부정확합니다.
+\textbf{odom → base\_footprint TF는 비활성화.} Caterpillar Robot은 Track Slip으로 wheel odometry가 부정확하기 때문에, FAST-LIO가 유일한 localization 소스이다.
 \end{infobox}
 
 % ── 3.4 ──
-\subsection{타임스탬프 전략}
+\subsection{Timestamp Strategy}
 
 \subsubsection{문제}
-PaceCat M300은 PTP 시간 동기화 미설정 시 센서 부팅 후 경과 시간(\textasciitilde4850초)을 타임스탬프로 사용합니다. ROS 2의 TF2는 Unix epoch 시간(\textasciitilde1.77 × 10\textsuperscript{9}초) 기반 버퍼를 사용하므로, 센서 시간으로 TF lookup 시 약 17억 초 차이로 변환을 찾을 수 없습니다.
+PaceCat M300은 센서 부팅 후 경과 시간(\textasciitilde4850초)을 timestamp로 사용합니다. ROS2의 TF2는 Unix epoch 시간(\textasciitilde1.77 × 10\textsuperscript{9}초) 기반 버퍼를 사용하므로, 센서 시간으로 TF lookup 시 약 17억 초 차이로 변환을 찾을 수 없습니다.
 
 \begin{lstlisting}[style=diagram]
 Sensor timestamp TF lookup:
@@ -575,11 +559,11 @@ After:  sensor -> clock->now()(epoch)     -> FAST-LIO -> TF(epoch) -> Nav2 OK
 FAST-LIO 내부 IMU-LiDAR 동기화는 동일한 시간 도메인에서 동작하므로 영향 없습니다. 포인트별 \code{offset\_time}(스캔 내 상대 시간)은 하드웨어 값을 유지하므로 모션 보정 정밀도에도 영향 없습니다.
 
 % ── 3.5 ──
-\subsection{주요 코드 상세}
+\subsection{Major Code Details}
 
 \subsubsection{cloud\_merge\_node.cpp --- 포인트클라우드 합성}
-PaceCat LiDAR(단선)와 LX Camera(ToF)의 포인트클라우드를 \code{/merged\_cloud}로 합칩니다.
-PaceCat M300은 단선 LiDAR라 수평 한 줄만 스캔합니다. LX Camera의 3D ToF 포인트를 합성하면 수직 방향 정보가 보강되어 SLAM 품질이 향상됩니다.
+PaceCat LiDAR와 LX Camera(ToF)의 포인트클라우드를 \code{/merged\_cloud}로 합칩니다.
+PaceCat M300은 -10도 까지만 스캔 하기 때문에 바닥면을 파악할 수 없습니다. LX Camera의 3D ToF 포인트를 합성하면 바닥 정보가 보강되어 SLAM 품질이 향상됩니다.
 \begin{enumerate}
   \item \code{/pointcloud} (PaceCat)와 \code{/lx\_camera\_node/LxCamera\_Cloud} (LX Camera) 구독
   \item LX Camera 포인트를 TF로 \code{lx\_camera\_link → base\_scan} 좌표 변환
@@ -616,7 +600,6 @@ z\_max\_from\_footprint & 2.0 & 최대 높이 필터 (m) \\
 lid\_topic & /merged\_cloud & 입력 포인트클라우드 \\
 imu\_topic & /imu & IMU 입력 \\
 lidar\_type & 1 & PACECAT (PointXYZI) \\
-scan\_line & 1 & 단선 LiDAR \\
 scan\_rate & 10 & 10Hz \\
 filter\_size\_surf & 0.5 & 서피스 필터 (m) \\
 det\_range & 50.0 & 최대 감지 거리 (m) \\
@@ -736,12 +719,12 @@ donkibot_ws/
 |           +-- elevation_mapping_node.cpp
 |           +-- map_odom_bridge.cpp
 |
-+-- bag/
-    +-- start_sensors_only.sh
++-- bag/                                   # Bag files & Launch Commands
+
 \end{lstlisting}
 
 % ── 3.7 ──
-\subsection{Topic 전체 목록}
+\subsection{Topic List}
 
 \subsubsection{센서}
 \begin{center}
@@ -779,7 +762,7 @@ donkibot_ws/
 \midrule
 /map & 10Hz & Local Elevation Map \\
 /costmap & 10Hz & Inflation Costmap \\
-/total\_map & 0.2Hz & 전체 탐사 이력 맵 \\
+/total\_map & 0.2Hz & Global Occupancy Grid Map \\
 /elevation\_points & 10Hz & 시각화 포인트클라우드 \\
 \bottomrule
 \end{tabular}
