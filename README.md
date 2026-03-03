@@ -332,6 +332,7 @@ behavior_server  ──┘
 - velocity_smoother가 평활화 후 `/cmd_vel`로 발행
 - robot_control이 `/cmd_vel` (geometry_msgs/Twist) 구독하여 모터 구동
 - collision_monitor는 현재 비활성화 (TF 안정성 확보 후 재활성화 예정)
+- **Ctrl+C 시 zero velocity 자동 발행** (OnShutdown 핸들러)
 
 ### 속도 제한
 
