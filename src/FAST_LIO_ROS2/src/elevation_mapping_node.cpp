@@ -595,8 +595,8 @@ private:
                     }
                 }
 
-                // If isolated (0 neighbors), mark as SAFE
-                if (obs_neighbors == 0) {
+                // If nearly isolated (fewer than 3 obstacle neighbors), mark as SAFE
+                if (obs_neighbors < 3) {
                     is_obs_filtered[idx] = false;
                 }
             }
