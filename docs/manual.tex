@@ -152,6 +152,32 @@ IMU & PaceCat 내장 & LiDAR와 동일 & /imu \\
 {\small\color{gray} Last updated: \today}
 \end{titlepage}
 
+% ── System Pipeline & Demo ──
+\section*{System Pipeline}
+\addcontentsline{toc}{section}{System Pipeline}
+
+\begin{center}
+\includegraphics[width=0.95\textwidth]{images/pipeline.png}
+\end{center}
+
+\section*{Demo}
+\addcontentsline{toc}{section}{Demo}
+
+\begin{center}
+\begin{tabular}{cc}
+\includegraphics[width=0.45\textwidth]{images/planeX2.png} &
+\includegraphics[width=0.45\textwidth]{images/slopeX2.png} \\
+\small 평지 주행 & \small 경사면 주행 \\
+\end{tabular}
+\end{center}
+
+\begin{center}
+\small 동영상(GIF)은 GitHub repository에서 확인할 수 있습니다:\\
+\url{https://github.com/Kangsoonhyuk/FASTLIO_AMR/tree/master/docs/images}
+\end{center}
+
+\newpage
+
 % ── Table of Contents ──
 \tableofcontents
 \newpage
@@ -418,6 +444,10 @@ body 주변 장애물 & 자체 구조물 간섭 & \code{robot\_radius} 파라미
 % ── 3.1 ──
 \subsection{Overall Data Flow}
 
+\begin{center}
+\includegraphics[width=0.95\textwidth]{images/pipeline.png}
+\end{center}
+
 \begin{lstlisting}[style=diagram]
 PaceCat M300                  LX Camera (ToF)
   /pointcloud, /imu             /lx_camera_node/LxCamera_Cloud
@@ -475,7 +505,7 @@ Intensity 포함 & O (reflectivity 필드) & X (XYZ만, amplitude는 별도 이�
 \textbf{발행 주기 차이와 FAST-LIO:} \code{cloud\_merge\_node}가 PaceCat 콜백에서만 합성+발행하므로 \code{/merged\_cloud}는 항상 \textasciitilde10Hz로 유지됩니다. LX Camera는 최신 프레임만 저장해두고 PaceCat 도착 시 합쳐지므로, Hz 차이로 인한 문제는 없습니다.
 \end{infobox}
 
-\subsubsection{PaceCat M300 LiDAR --- 자체 SDK + UDP 소켓 통신}
+\subsubsection{PaceCat M300 LiDAR --- Built-in SDK + UDP Socket}
 
 PaceCat M300은 외부 SDK 없이 드라이버 내부에 포함된 \code{PaceCatLidarSDK}가 센서로부터 직접 UDP 패킷을 수신합니다.
 
@@ -525,7 +555,7 @@ z = depth * sin(vertical_angle)
 본 프로젝트에서는 \code{/pointcloud}와 \code{/imu}만 사용합니다. \code{/custommsg}는 FAST-LIO에서 사용하지 않습니다.
 \end{infobox}
 
-\subsubsection{LX Camera (MRDVS S10) --- SDK 동적 링크 + 폴링}
+\subsubsection{LX Camera (MRDVS S10) --- Dynamic Link + Polling}
 
 LX Camera는 \code{libLxCameraApi.so} SDK를 \code{dlopen}으로 런타임 동적 링크하여 사용합니다. 코드상 20Hz 주기로 프레임을 폴링하나, ToF exposure time으로 인해 실측 \textasciitilde5Hz로 동작합니다. 하나의 프레임에서 4개 스트림이 동기화되어 반환됩니다.
 

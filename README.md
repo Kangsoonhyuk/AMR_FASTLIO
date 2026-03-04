@@ -7,6 +7,18 @@
 DONKEYBOTI 캐터필러 AMR의 자율주행 시스템 매뉴얼입니다.
 PaceCat LiDAR + ToF 카메라 합성 포인트클라우드 기반 FAST-LIO2 SLAM과 Nav2 자율주행을 수행합니다.
 
+## System Pipeline
+
+<p align="center">
+  <img src="docs/images/pipeline.png" width="900" alt="System Pipeline">
+</p>
+
+## Demo
+
+| 평지 주행 | 경사면 주행 |
+|:---------:|:----------:|
+| <img src="docs/images/planeX2.gif" width="400" alt="Plane driving"> | <img src="docs/images/slopeX2.gif" width="400" alt="Slope driving"> |
+
 | 항목 | 사양 |
 |------|------|
 | Board | Qualcomm Dragonwing IQ-9075 (ARM) |
@@ -265,6 +277,10 @@ ros2 topic pub /cmd_vel geometry_msgs/msg/Twist "{linear: {x: 0.0}, angular: {z:
 # Part 3. 시스템 아키텍처 및 코드 상세
 
 ## 3.1 전체 데이터 흐름
+
+<p align="center">
+  <img src="docs/images/pipeline.png" width="900" alt="System Pipeline">
+</p>
 
 ```
 PaceCat M300                  LX Camera (ToF)
