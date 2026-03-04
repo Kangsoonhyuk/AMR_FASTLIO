@@ -234,7 +234,7 @@ sudo apt install -y ros-jazzy-pcl-ros ros-jazzy-pcl-conversions
 \end{lstlisting}
 
 \begin{infobox}
-\textbf{원본과의 차이:} 타임스탬프를 \code{data->timestamp} 대신 \code{clock->now()} (epoch)로 변경하여 Nav2 TF 호환성 확보 (3.4절 참조)
+\textbf{원본과의 차이:} 타임스탬프를 \code{data->timestamp} 대신 \code{clock->now()} (epoch)로 변경하여 Nav2 TF 호환성 확보 (3.5절 참조)
 \end{infobox} 
 
 \subsubsection{LX Camera SDK installation}
@@ -454,6 +454,126 @@ PaceCat M300                  LX Camera (ToF)
 \end{lstlisting}
 
 % ── 3.2 ──
+\subsection{Sensor Data Acquisition Architecture}
+
+\subsubsection{Sensor Specification Summary}
+
+\begin{center}
+\begin{tabular}{|l|l|l|}
+\toprule
+\textbf{항목} & \textbf{PaceCat M300 LiDAR} & \textbf{LX Camera (MRDVS S10 ToF)} \\
+\midrule
+포인트 수/프레임 & \textasciitilde19,200 (150 pkt × 128 pts) & 38,400 (240 × 160 px) \\\hline
+발행 주기 & \textasciitilde10Hz (하드웨어 의존) & \textasciitilde5Hz (코드 20Hz, ToF exposure 제한) \\\hline
+Intensity 포함 & O (reflectivity 필드) & X (XYZ만, amplitude는 별도 이미지) \\\hline
+데이터 수집 방식 & 자체 SDK + UDP 소켓 & 외부 SDK 동적 링크 + 폴링 \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\begin{infobox}
+\textbf{발행 주기 차이와 FAST-LIO:} \code{cloud\_merge\_node}가 PaceCat 콜백에서만 합성+발행하므로 \code{/merged\_cloud}는 항상 \textasciitilde10Hz로 유지됩니다. LX Camera는 최신 프레임만 저장해두고 PaceCat 도착 시 합쳐지므로, Hz 차이로 인한 문제는 없습니다.
+\end{infobox}
+
+\subsubsection{PaceCat M300 LiDAR --- 자체 SDK + UDP 소켓 통신}
+
+PaceCat M300은 외부 SDK 없이 드라이버 내부에 포함된 \code{PaceCatLidarSDK}가 센서로부터 직접 UDP 패킷을 수신합니다.
+
+\begin{lstlisting}[style=diagram]
+Sensor (192.168.1.103:6543)
+    |  UDP packets (max 4096 bytes)
+    v
+UDPDataThreadProc (local port 6668)
+    |  Identify data type by packet header
+    |    0x00/0x01 -> Point cloud
+    |    0xFA 0x88 -> IMU
+    v
+PacketToPoints()
+    |  Spherical(depth, theta, phi) -> Cartesian(x, y, z)
+    |  depth(mm->m), angle(milli-degree->radian)
+    v
+Frame assembly (150 packets/frame, ~19,200 points)
+    |
+    v
+ROS topic publish (~10Hz, depends on HW scan speed)
+\end{lstlisting}
+
+좌표 변환 공식:
+\begin{lstlisting}[style=diagram]
+r = depth * cos(vertical_angle)
+x = cos(azimuth) * r
+y = sin(azimuth) * r
+z = depth * sin(vertical_angle)
+\end{lstlisting}
+
+\textbf{발행 토픽 (3개 채널):}
+
+\begin{center}
+\begin{longtable}{|l|l|p{7cm}|}
+\toprule
+\textbf{토픽} & \textbf{메시지 타입} & \textbf{설명} \\
+\midrule
+\endhead
+/pointcloud & PointCloud2 & 포인트당 26B: x,y,z (F32), intensity (F32), tag (U8), line (U8), timestamp (F64) \\\hline
+/imu & sensor\_msgs/Imu & 내장 IIM42652 IMU --- angular\_velocity (rad/s), linear\_acceleration (m/s²). 드리프트 캘리브레이션 적용 \\\hline
+/custommsg & CustomMsg & PaceCat 전용 포맷 --- timebase + 포인트별 offset\_time으로 정밀 타임스탬프 제공 \\
+\bottomrule
+\end{longtable}
+\end{center}
+
+\begin{infobox}
+본 프로젝트에서는 \code{/pointcloud}와 \code{/imu}만 사용합니다. \code{/custommsg}는 FAST-LIO에서 사용하지 않습니다.
+\end{infobox}
+
+\subsubsection{LX Camera (MRDVS S10) --- SDK 동적 링크 + 폴링}
+
+LX Camera는 \code{libLxCameraApi.so} SDK를 \code{dlopen}으로 런타임 동적 링크하여 사용합니다. 코드상 20Hz 주기로 프레임을 폴링하나, ToF exposure time으로 인해 실측 \textasciitilde5Hz로 동작합니다. 하나의 프레임에서 4개 스트림이 동기화되어 반환됩니다.
+
+\begin{lstlisting}[style=diagram]
+libLxCameraApi.so (dlopen dynamic link)
+    |
+DcGetDeviceList() -> DcOpenDevice()    Device discovery & connect
+    |
+DcSetCmd(LX_CMD_GET_NEW_FRAME)        Polling (code 20Hz, actual ~5Hz)
+    |
+    v
+FrameInfo struct (4 streams synchronized)
+    +-- depth_data   -> Depth image (mono16)
+    +-- amp_data     -> ToF amplitude image
+    +-- rgb_data     -> RGB color image
+    +-- app_data     -> Algorithm output (obstacle detection etc.)
+    |
+DcGetPtrValue(LX_PTR_XYZ_DATA)        XYZ point cloud (240x160 = 38,400 pts)
+    |
+    v
+ROS topic publish
+\end{lstlisting}
+
+\textbf{발행 토픽 (전체 채널):}
+
+\begin{center}
+\begin{longtable}{|l|l|l|p{5cm}|}
+\toprule
+\textbf{토픽} & \textbf{메시지 타입} & \textbf{스트림} & \textbf{설명} \\
+\midrule
+\endhead
+LxCamera\_Cloud & PointCloud2 & 3D & XYZ 포인트클라우드 (\textbf{intensity 미포함}) \\\hline
+LxCamera\_Depth & Image & 3D & 깊이 이미지 (mono16) \\\hline
+LxCamera\_Amp & Image & 3D & ToF 반사 강도 (별도 이미지, 포인트클라우드에 미포함) \\\hline
+LxCamera\_Rgb & Image & 2D & RGB 컬러 이미지 (bgr8/mono8) \\\hline
+LxCamera\_RgbInfo & CameraInfo & 2D & RGB 카메라 내부 파라미터 \\\hline
+LxCamera\_TofInfo & CameraInfo & 3D & ToF 카메라 내부 파라미터 \\\hline
+LxCamera\_Obstacle & Obstacle & 알고리즘 & 장애물 감지 (바운딩 박스) \\\hline
+LxCamera\_FrameRate & FrameRate & 진단 & 각 스트림 FPS + 디바이스 온도 \\
+\bottomrule
+\end{longtable}
+\end{center}
+
+\begin{infobox}
+본 프로젝트에서는 \textbf{LxCamera\_Cloud} (포인트클라우드)만 사용하여 cloud\_merge\_node에서 LiDAR와 합성합니다. RGB, Depth 이미지 등 나머지 채널은 캘리브레이션 시에만 활용합니다.
+\end{infobox}
+
+% ── 3.3 ──
 \subsection{Nav2 cmd\_vel pipeline}
 
 \begin{lstlisting}[style=diagram]

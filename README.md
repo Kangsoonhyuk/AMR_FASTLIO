@@ -103,7 +103,7 @@ sudo apt install -y python3-serial
 sudo apt install -y ros-jazzy-pcl-ros ros-jazzy-pcl-conversions
 ```
 
-> 원본 리포지토리와의 차이: 타임스탬프를 `data->timestamp` 대신 `clock->now()` (epoch)로 변경하여 Nav2 TF 호환성 확보 (3.4절 참조)
+> 원본 리포지토리와의 차이: 타임스탬프를 `data->timestamp` 대신 `clock->now()` (epoch)로 변경하여 Nav2 TF 호환성 확보 (3.5절 참조)
 
 ### LX Camera SDK 설치
 
@@ -301,7 +301,102 @@ PaceCat M300                  LX Camera (ToF)
                                               (Serial → 모터)
 ```
 
-## 3.2 Nav2 cmd_vel 파이프라인
+## 3.2 센서 데이터 수집 아키텍처
+
+### 센서 사양 요약
+
+| 항목 | PaceCat M300 LiDAR | LX Camera (MRDVS S10 ToF) |
+|------|-------------------|---------------------------|
+| **포인트 수/프레임** | ~19,200 (150 패킷 × 128 포인트) | 38,400 (240 × 160 픽셀) |
+| **발행 주기** | ~10Hz (하드웨어 의존) | ~5Hz (코드상 20Hz이나 ToF exposure로 실제 ~5Hz) |
+| **Intensity 포함** | O (reflectivity 필드) | X (XYZ만 발행, amplitude는 별도 이미지 토픽) |
+| **데이터 수집 방식** | 자체 SDK + UDP 소켓 | 외부 SDK (`libLxCameraApi.so`) 동적 링크 + 폴링 |
+
+> **발행 주기 차이와 FAST-LIO:** `cloud_merge_node`가 PaceCat 콜백에서만 합성+발행하므로 `/merged_cloud`는 항상 ~10Hz로 유지됩니다. LX Camera는 최신 프레임만 저장해두고 PaceCat 도착 시 합쳐지므로, Hz 차이로 인한 문제는 없습니다.
+
+### PaceCat M300 LiDAR — 자체 SDK + UDP 소켓 통신
+
+PaceCat M300은 외부 SDK 없이 드라이버 내부에 포함된 `PaceCatLidarSDK`가 센서로부터 직접 UDP 패킷을 수신합니다.
+
+**데이터 수집 흐름:**
+```
+센서 (192.168.1.103:6543)
+    │  UDP 패킷 (최대 4096 bytes)
+    ▼
+UDPDataThreadProc (로컬 포트 6668)
+    │  패킷 헤더로 데이터 타입 식별
+    │    0x00/0x01 → 포인트클라우드
+    │    0xFA 0x88 → IMU
+    ▼
+PacketToPoints()
+    │  구면좌표(depth, theta, phi) → 직교좌표(x, y, z) 변환
+    │  depth(mm→m), 각도(milli-degree→radian)
+    ▼
+프레임 조립 (150 패킷/프레임, ~19,200 포인트)
+    │
+    ▼
+ROS 토픽 발행 (~10Hz, 하드웨어 스캔 속도에 의존)
+```
+
+**좌표 변환 공식:**
+```
+r = depth × cos(vertical_angle)
+x = cos(azimuth) × r
+y = sin(azimuth) × r
+z = depth × sin(vertical_angle)
+```
+
+**발행 토픽 (3개 채널):**
+
+| 토픽 | 메시지 타입 | 설명 |
+|------|-----------|------|
+| `/pointcloud` | `sensor_msgs/PointCloud2` | 포인트당 26바이트: x, y, z (FLOAT32), intensity (FLOAT32), tag (UINT8), line (UINT8), timestamp (FLOAT64) |
+| `/imu` | `sensor_msgs/Imu` | 내장 IIM42652 IMU — angular_velocity (rad/s), linear_acceleration (m/s²). 드리프트 캘리브레이션 적용 |
+| `/custommsg` | `pacecat_m300_inter/CustomMsg` | PaceCat 전용 포맷 — timebase(프레임 시작 시각) + 포인트별 offset_time으로 정밀 타임스탬프 제공 |
+
+> 본 프로젝트에서는 `/pointcloud`와 `/imu`만 사용합니다. `/custommsg`는 FAST-LIO에서 사용하지 않습니다.
+
+### LX Camera (MRDVS S10) — SDK 동적 링크 + 폴링
+
+LX Camera는 `libLxCameraApi.so` SDK를 `dlopen`으로 런타임 동적 링크하여 사용합니다. 코드상 20Hz 주기로 프레임을 폴링하나, ToF exposure time으로 인해 실측 ~5Hz로 동작합니다. 하나의 프레임에서 4개 스트림이 동기화되어 반환됩니다.
+
+**데이터 수집 흐름:**
+```
+libLxCameraApi.so (dlopen 동적 링크)
+    │
+DcGetDeviceList() → DcOpenDevice()    장치 검색 및 연결
+    │
+DcSetCmd(LX_CMD_GET_NEW_FRAME)        폴링 (코드 20Hz, 실측 ~5Hz)
+    │
+    ▼
+FrameInfo 구조체 (4개 스트림 동기화)
+    ├── depth_data   → Depth 이미지 (mono16)
+    ├── amp_data     → ToF 반사 강도 이미지
+    ├── rgb_data     → RGB 컬러 이미지
+    └── app_data     → 알고리즘 출력 (장애물 감지 등)
+    │
+DcGetPtrValue(LX_PTR_XYZ_DATA)        XYZ 포인트클라우드 취득 (240×160 = 38,400 포인트)
+    │
+    ▼
+ROS 토픽 발행
+```
+
+**발행 토픽 (전체 채널):**
+
+| 토픽 | 메시지 타입 | 스트림 | 설명 |
+|------|-----------|--------|------|
+| `LxCamera_Cloud` | `sensor_msgs/PointCloud2` | 3D | XYZ 포인트클라우드 (SDK에서 depth→XYZ 변환, **intensity 미포함**) |
+| `LxCamera_Depth` | `sensor_msgs/Image` | 3D | 깊이 이미지 (mono16, 0~65535 정규화) |
+| `LxCamera_Amp` | `sensor_msgs/Image` | 3D | ToF 반사 강도 (mono8/mono16) — 별도 이미지로만 발행, 포인트클라우드에 미포함 |
+| `LxCamera_Rgb` | `sensor_msgs/Image` | 2D | RGB 컬러 이미지 (bgr8/mono8) |
+| `LxCamera_RgbInfo` | `sensor_msgs/CameraInfo` | 2D | RGB 카메라 내부 파라미터 |
+| `LxCamera_TofInfo` | `sensor_msgs/CameraInfo` | 3D | ToF 카메라 내부 파라미터 |
+| `LxCamera_Obstacle` | `lx_camera_ros/Obstacle` | 알고리즘 | 장애물 감지 결과 (바운딩 박스) |
+| `LxCamera_FrameRate` | `lx_camera_ros/FrameRate` | 진단 | 각 스트림 FPS + 디바이스 온도 |
+
+> 본 프로젝트에서는 **`LxCamera_Cloud`** (포인트클라우드)만 사용하여 cloud_merge_node에서 LiDAR와 합성합니다. RGB, Depth 이미지 등 나머지 채널은 캘리브레이션 시에만 활용합니다.
+
+## 3.3 Nav2 cmd_vel 파이프라인
 
 ```
 controller_server ─┐
@@ -338,7 +433,7 @@ behavior_server  ──┘
 - 캐터필러 전용: `max_vel_y: 0.0`, `vy_samples: 0` (횡방향 이동 비활성화)
 - critics: RotateToGoal, Oscillation, BaseObstacle, GoalAlign, PathAlign, PathDist, GoalDist
 
-## 3.3 TF Tree
+## 3.4 TF Tree
 
 ```
 map ──(static identity)──→ camera_init ──(FAST-LIO dynamic)──→ body (IMU)
@@ -363,7 +458,7 @@ map ──(static identity)──→ camera_init ──(FAST-LIO dynamic)──�
 
 **odom → base_footprint TF는 비활성화.** Caterpillar Robot은 Track Slip으로 wheel odometry가 부정확하기 때문에, FAST-LIO가 유일한 localization 소스이다.
 
-## 3.4 타임스탬프 전략
+## 3.5 타임스탬프 전략
 
 ### 문제
 
@@ -388,7 +483,7 @@ FAST-LIO 내부 IMU-LiDAR 동기화는 동일한 시간 도메인에서 동작�
 변경 후: 센서 → clock->now()(epoch)     → FAST-LIO → TF(epoch)   → Nav2 성공
 ```
 
-## 3.5 주요 코드 상세
+## 3.6 주요 코드 상세
 
 ### cloud_merge_node.cpp — 포인트클라우드 합성
 
@@ -486,7 +581,7 @@ mapping.launch.py에서 FAST-LIO와 함께 자동 실행됩니다.
 | 최대 각속도 | 0.5 rad/s |
 | odom→base_footprint TF | 비활성화 (FAST-LIO 사용) |
 
-## 3.6 Package Structure
+## 3.7 Package Structure
 
 ```
 donkibot_ws/
@@ -521,7 +616,7 @@ donkibot_ws/
 └── bag/                                   # Bag files & Launch Commands
 ```
 
-## 3.7 Topic 전체 목록
+## 3.8 Topic 전체 목록
 
 ### 센서
 ```
@@ -555,7 +650,7 @@ donkibot_ws/
 /global_costmap/costmap_raw         ← elevation /map 기반
 ```
 
-## 3.8 Calibration (LiDAR <-> Camera)
+## 3.9 Calibration (LiDAR <-> Camera)
 
 LiDAR → Camera 변환 행렬:
 ```
