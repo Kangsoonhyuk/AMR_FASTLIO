@@ -129,7 +129,7 @@ sudo dpkg -i Lanxin-MRDVS_*.deb
 ls /opt/Lanxin-MRDVS/include /opt/Lanxin-MRDVS/lib
 ```
 
-> LX Camera가 없는 환경에서는 이 단계를 건너뛰고, `pacecat.yaml`에서 `lidar_topic`을 `/pointcloud`로 변경하면 LiDAR만으로 동작합니다.
+> LX Camera가 없는 환경에서는 이 단계를 건너뛰고, `pacecat.yaml`에서 `lid_topic`을 `/pointcloud`로 변경하면 LiDAR만으로 동작합니다.
 
 ## 1.4 네트워크 설정
 
@@ -180,6 +180,9 @@ colcon build --symlink-install
 
 echo "source ~/donkibot_ws/install/setup.bash" >> ~/.bashrc
 source ~/.bashrc
+
+# PCD 맵 저장 디렉터리 사전 생성 (FAST-LIO pcd_save 기능 사용 시 필요)
+mkdir -p ~/donkibot_ws/pcd
 ```
 
 ## 1.6 시리얼 포트 권한
@@ -237,13 +240,17 @@ ros2 launch fast_lio fastlio_elevation.launch.py
 ros2 launch fast_lio nav2.launch.py
 ```
 
-> **LX Camera 없이 LiDAR만 사용:** 3, 4번을 건너뛰고 `pacecat.yaml`에서 `lidar_topic`을 `/pointcloud`로 변경
+> **LX Camera 없이 LiDAR만 사용:** 3, 4번을 건너뛰고 `pacecat.yaml`에서 `lid_topic`을 `/pointcloud`로 변경
 
 > **FAST-LIO 시작 직후:** IMU 초기화를 위해 1~2초간 정지 상태 유지 필요
 
 ## 2.3 RViz에서 Goal Pose 설정
 
-1. 별도 PC에서 RViz2 실행 (같은 ROS_DOMAIN_ID 필요)
+1. 별도 PC에서 SSH 접속 후 RViz2 실행 (같은 ROS_DOMAIN_ID 필요, X11 포워딩 또는 로컬 ROS 환경 필요)
+   ```bash
+   export ROS_DOMAIN_ID=<보드와_동일한_값>
+   rviz2
+   ```
 2. `2D Goal Pose` 버튼 클릭
 3. 맵 위에서 목표 지점과 방향을 드래그하여 설정
 4. Nav2가 자동으로 경로 계획 → 로봇 이동 시작
@@ -556,7 +563,7 @@ FAST-LIO 출력 `/cloud_registered`를 받아 2.5D Elevation Map과 Costmap을 �
 
 | 파라미터 | 기본값 | 설명 |
 |---------|--------|------|
-| `grid_resolution` | `0.1` | 셀 크기 (m) |
+| `grid_resolution` | `0.2` | 셀 크기 (m) |
 | `obstacle_height_thresh` | `0.4` | 장애물 높이 (m) |
 | `max_slope_degree` | `45.0` | 최대 경사도 |
 | `robot_radius` | `0.6` | 필터링/클리어 반경 (m) |
@@ -629,7 +636,7 @@ donkibot_ws/
 │           ├── elevation_mapping_node.cpp
 │           └── map_odom_bridge.cpp
 │
-└── bag/                                   # Bag files & Launch Commands
+└── scripts/                               # Launch & stop shell scripts
 ```
 
 ## 3.8 Topic 전체 목록

@@ -275,7 +275,7 @@ ls /opt/Lanxin-MRDVS/include /opt/Lanxin-MRDVS/lib
 \end{lstlisting}
 
 \begin{infobox}
-\textbf{LX Camera 없는 환경:} 이 단계를 건너뛰고, \code{pacecat.yaml}에서 \code{lidar\_topic}을 \code{/pointcloud}로 변경하면 LiDAR만으로 동작합니다.
+\textbf{LX Camera 없는 환경:} 이 단계를 건너뛰고, \code{pacecat.yaml}에서 \code{lid\_topic}을 \code{/pointcloud}로 변경하면 LiDAR만으로 동작합니다.
 \end{infobox}
 
 % ── 1.4 ──
@@ -323,6 +323,9 @@ colcon build --symlink-install
 
 echo "source ~/donkibot_ws/install/setup.bash" >> ~/.bashrc
 source ~/.bashrc
+
+# Create PCD map save directory (required for FAST-LIO pcd_save)
+mkdir -p ~/donkibot_ws/pcd
 \end{lstlisting}
 
 % ── 1.6 ──
@@ -394,9 +397,14 @@ ros2 launch fast_lio nav2.launch.py
 
 % ── 2.3 ──
 \subsection{Setting up a Goal Pose in RViz}
-ssh를 통해 qualcomm 보드에 접속한 경우:
+별도 PC에서 SSH 접속 후 RViz2를 실행합니다 (같은 ROS\_DOMAIN\_ID 필요, X11 포워딩 또는 로컬 ROS 환경 필요).
+
+\begin{lstlisting}
+export ROS_DOMAIN_ID=<보드와_동일한_값>
+rviz2
+\end{lstlisting}
+
 \begin{enumerate}
-  \item 별도 PC에서 RViz2 실행 (같은 ROS\_DOMAIN\_ID 필요)
   \item \code{2D Goal Pose} 버튼 클릭
   \item 맵 위에서 목표 지점과 방향을 드래그하여 설정
   \item Nav2가 자동으로 경로 계획 후 로봇 이동 시작
@@ -781,11 +789,11 @@ FAST-LIO 출력 \code{/cloud\_registered}를 받아 2.5D Elevation Map과 Costma
 \textbf{파라미터} & \textbf{기본값} & \textbf{설명} \\
 \midrule
 grid\_resolution & 0.2 & 셀 크기 (m) \\\hline
-obstacle\_height\_thresh & 0.2 & 장애물 높이 (m) \\\hline
+obstacle\_height\_thresh & 0.4 & 장애물 높이 (m) \\\hline
 max\_slope\_degree & 45.0 & 최대 경사도 \\\hline
 ceiling\_cutoff & 2.0 & 천장 필터 높이 (m) \\\hline
-robot\_radius & 0.4 & 필터링/클리어 반경 (m) \\\hline
-inflation\_radius & 1.0 & 장애물 inflation (m) \\
+robot\_radius & 0.6 & 필터링/클리어 반경 (m) \\\hline
+inflation\_radius & 0.5 & 장애물 inflation (m) \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -870,7 +878,7 @@ donkibot_ws/
 |           +-- elevation_mapping_node.cpp
 |           +-- map_odom_bridge.cpp
 |
-+-- bag/                                   # Bag files & Launch Commands
++-- scripts/                               # Launch & stop shell scripts
 
 \end{lstlisting}
 

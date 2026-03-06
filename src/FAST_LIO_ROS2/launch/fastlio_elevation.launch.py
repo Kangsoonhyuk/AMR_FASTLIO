@@ -10,7 +10,7 @@ def generate_launch_description():
         name='elevation_mapping_node',
         output='screen',
         parameters=[
-            {'grid_resolution': 0.05},
+            {'grid_resolution': 0.2},
             {'map_size_x': 10.0},
             {'map_size_y': 10.0},
             {'robot_height': 2.0},
