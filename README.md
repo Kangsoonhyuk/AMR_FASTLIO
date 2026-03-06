@@ -172,7 +172,7 @@ ping 192.168.30.82   # Camera
 
 ```bash
 cd ~
-git clone https://github.com/Kangsoonhyuk/FASTLIO_AMR.git donkibot_ws
+git clone https://github.com/Kangsoonhyuk/AMR_FASTLIO.git donkibot_ws
 cd donkibot_ws
 
 source /opt/ros/jazzy/setup.bash
